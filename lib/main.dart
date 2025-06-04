@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'signinpage.dart';
+import 'signup.dart';
+import 'assessmentpage.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'activitiespage.dart';
+import 'dashboard.dart';
+import 'wordoftheday.dart';
+
+void main() {
+  runApp(const ReadFlowApp());
+}
+
+class ReadFlowApp extends StatelessWidget {
+  const ReadFlowApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'ReadFlow',
+      theme: ThemeData(
+        textTheme: TextTheme(
+          // League Spartan for headings
+          headlineLarge: GoogleFonts.leagueSpartan(
+            fontSize: 48,
+            fontWeight: FontWeight.w900,
+            color: Colors.black,
+          ),
+          headlineMedium: GoogleFonts.leagueSpartan(
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
+          // Raleway for body text
+          bodyLarge: GoogleFonts.raleway(
+            fontSize: 18,
+            color: Colors.black,
+          ),
+          bodyMedium: GoogleFonts.raleway(
+            fontSize: 14,
+            color: Colors.black,
+          ),
+        ),
+      ),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const WelcomePage(),
+        '/signin': (context) => const SignInPage(),
+        '/signup': (context) => const SignUpPage(),
+        '/assessment': (context) => const UnifiedAssessmentStepper(),
+        '/activities': (context) => const ActivitiesPage(),
+        '/dashboard': (context) => const LearningDashboard(studentName: 'Sarai'),
+  '/wordoftheday': (context) => const WordOfTheDayPage(),
+      },
+    );
+  }
+}
+
+class WelcomePage extends StatelessWidget {
+  const WelcomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF8ACBCC),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Welcome to\nReadFlow',
+                textAlign: TextAlign.center,
+                style: textTheme.headlineLarge,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'The Personalized Reading Companion for Fluency.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 40),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/signin');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                child: Text('Get Started: Sign In', style: textTheme.bodyLarge),
+              ),
+              const SizedBox(height: 20),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/assessment');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                child: Text('Start English Proficiency Assessment', style: textTheme.bodyLarge),
+              ),
+
+              const SizedBox(height: 60),
+              Text(
+                "We're AI-powered.",
+                style: textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "ReadFlow listens as you read aloud, offering real-time feedback and a personalized learning path that adapts as you grow.\n"
+                "Whether you're just beginning to read, or need a little extra support; learning feels like playing with ReadFlow.\n"
+                "This is learning, reimagined.",
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
