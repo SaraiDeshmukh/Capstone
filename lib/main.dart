@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
 import 'signinpage.dart';
 import 'signup.dart';
@@ -7,7 +9,9 @@ import 'activitiespage.dart';
 import 'dashboard.dart';
 import 'wordoftheday.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const ReadFlowApp());
 }
 
@@ -33,14 +37,8 @@ class ReadFlowApp extends StatelessWidget {
             color: Colors.black,
           ),
           // Raleway for body text
-          bodyLarge: GoogleFonts.raleway(
-            fontSize: 18,
-            color: Colors.black,
-          ),
-          bodyMedium: GoogleFonts.raleway(
-            fontSize: 14,
-            color: Colors.black,
-          ),
+          bodyLarge: GoogleFonts.raleway(fontSize: 18, color: Colors.black),
+          bodyMedium: GoogleFonts.raleway(fontSize: 14, color: Colors.black),
         ),
       ),
       initialRoute: '/',
@@ -50,8 +48,9 @@ class ReadFlowApp extends StatelessWidget {
         '/signup': (context) => const SignUpPage(),
         '/assessment': (context) => const UnifiedAssessmentStepper(),
         '/activities': (context) => const ActivitiesPage(),
-        '/dashboard': (context) => const LearningDashboard(studentName: 'Sarai'),
-  '/wordoftheday': (context) => const WordOfTheDayPage(),
+        '/dashboard':
+            (context) => const LearningDashboard(studentName: 'Sarai'),
+        '/wordoftheday': (context) => const WordOfTheDayPage(),
       },
     );
   }
@@ -92,7 +91,10 @@ class WelcomePage extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 40,
+                    vertical: 16,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30),
                   ),
@@ -108,18 +110,26 @@ class WelcomePage extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 40,
+                    vertical: 16,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30),
                   ),
                 ),
-                child: Text('Start English Proficiency Assessment', style: textTheme.bodyLarge),
+                child: Text(
+                  'Start English Proficiency Assessment',
+                  style: textTheme.bodyLarge,
+                ),
               ),
 
               const SizedBox(height: 60),
               Text(
                 "We're AI-powered.",
-                style: textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.bold),
+                style: textTheme.bodyLarge!.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 10),
               Text(
@@ -136,4 +146,3 @@ class WelcomePage extends StatelessWidget {
     );
   }
 }
-
