@@ -1,12 +1,12 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
-import 'signinpage.dart';
-import 'signup.dart';
-import 'assessmentpage.dart';
+import 'features/auth/pages/signinpage.dart';
+import 'features/auth/pages/signup.dart';
+import 'features/assessment/pages/assessmentpage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'activitiespage.dart';
-import 'dashboard.dart';
+import 'features/dashboard/pages/dashboard.dart';
 import 'wordoftheday.dart';
 
 Future<void> main() async {

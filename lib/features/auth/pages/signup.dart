@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'user_session.dart'; 
-
+import '../../../user_session.dart';
 
 class SignUpPage extends StatelessWidget {
   const SignUpPage({super.key});
@@ -11,7 +10,8 @@ class SignUpPage extends StatelessWidget {
     final TextEditingController nameController = TextEditingController();
     final TextEditingController emailController = TextEditingController();
     final TextEditingController passwordController = TextEditingController();
-    final TextEditingController confirmPasswordController = TextEditingController();
+    final TextEditingController confirmPasswordController =
+        TextEditingController();
 
     return Scaffold(
       backgroundColor: const Color(0xFF8ACBCC),
@@ -34,18 +34,29 @@ class SignUpPage extends StatelessWidget {
               const SizedBox(height: 20),
               _buildTextField(controller: emailController, hint: 'Email'),
               const SizedBox(height: 20),
-              _buildTextField(controller: passwordController, hint: 'Password', obscure: true),
+              _buildTextField(
+                controller: passwordController,
+                hint: 'Password',
+                obscure: true,
+              ),
               const SizedBox(height: 20),
-              _buildTextField(controller: confirmPasswordController, hint: 'Confirm Password', obscure: true),
+              _buildTextField(
+                controller: confirmPasswordController,
+                hint: 'Confirm Password',
+                obscure: true,
+              ),
               const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: () {
                   // Basic password match check
-                  if (passwordController.text == confirmPasswordController.text) {
-                    UserSession.studentName = nameController.text.trim().isEmpty
-                        ? 'Learner'
-                        : nameController.text.trim();
-                    UserSession.cefrLevel = 'A1'; // Default level; can be customized
+                  if (passwordController.text ==
+                      confirmPasswordController.text) {
+                    UserSession.studentName =
+                        nameController.text.trim().isEmpty
+                            ? 'Learner'
+                            : nameController.text.trim();
+                    UserSession.cefrLevel =
+                        'A1'; // Default level; can be customized
 
                     Navigator.pushReplacementNamed(context, '/dashboard');
                   } else {
@@ -57,7 +68,10 @@ class SignUpPage extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.black,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 60,
+                    vertical: 16,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30),
                   ),
