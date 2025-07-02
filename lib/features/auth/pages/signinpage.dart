@@ -1,5 +1,7 @@
+import 'package:first_app/features/auth/provider/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../../user_session.dart';
 
 class SignInPage extends StatelessWidget {
@@ -77,29 +79,41 @@ class SignInPage extends StatelessWidget {
               const SizedBox(height: 20),
 
               // Sign In Button
-              ElevatedButton(
-                onPressed: () {
-                  // Fake user setup — replace with real auth logic
-                  UserSession.studentName = 'Sarai'; // or fetch from database
-                  UserSession.cefrLevel = 'B1'; // default level for demo
+              Consumer<FirebaseAuthProvider>(
+                builder: (context, provider, _) {
+                  return ElevatedButton(
+                    onPressed: () async {
+                      final res = await provider.login(
+                        emailController.text.trim(),
+                        passwordController.text.trim(),
+                      );
 
-                  Navigator.pushReplacementNamed(context, '/dashboard');
+                      // data needs to be fetched from database
+
+                      // Fake user setup — replace with real auth logic
+                      UserSession.studentName =
+                          'Sarai'; // or fetch from database
+                      UserSession.cefrLevel = 'B1'; // default level for demo
+
+                      Navigator.pushReplacementNamed(context, '/dashboard');
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.black,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 60,
+                        vertical: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: Text(
+                      'Sign In',
+                      style: GoogleFonts.raleway(fontSize: 16),
+                    ),
+                  );
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 60,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                ),
-                child: Text(
-                  'Sign In',
-                  style: GoogleFonts.raleway(fontSize: 16),
-                ),
               ),
               const SizedBox(height: 20),
 

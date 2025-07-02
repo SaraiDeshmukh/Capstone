@@ -1,6 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:first_app/features/auth/provider/auth_provider.dart';
 import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'features/auth/pages/signinpage.dart';
 import 'features/auth/pages/signup.dart';
 import 'features/assessment/pages/assessmentpage.dart';
@@ -12,7 +14,14 @@ import 'wordoftheday.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const ReadFlowApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FirebaseAuthProvider()),
+      ],
+      child: const ReadFlowApp(),
+    ),
+  );
 }
 
 class ReadFlowApp extends StatelessWidget {
