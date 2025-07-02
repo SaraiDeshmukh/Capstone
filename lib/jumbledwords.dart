@@ -179,7 +179,7 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
                 alignment: WrapAlignment.center,
                 children: List.generate(placedLetters.length, (index) {
                   return DragTarget<String>(
-                    onAccept: (val) => setState(() => placedLetters[index] = val),
+                    onAcceptWithDetails: (details) => setState(() => placedLetters[index] = details.data),
                     builder: (context, _, __) => Container(
                       width: 40,
                       height: 40,

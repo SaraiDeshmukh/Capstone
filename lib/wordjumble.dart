@@ -232,9 +232,10 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
                     alignment: Alignment.center,
                     child: Text(index < selectedWords.length ? selectedWords[index] : '____'),
                   ),
-                  onAccept: (data) {
+                  onAcceptWithDetails: (data) {
                     if (selectedWords.length < originalOrder.length) {
-                      setState(() => selectedWords.add(data));
+                     onAcceptWithDetails: (details) => setState(() => selectedWords.add(details.data));
+
                     }
                   },
                 ),

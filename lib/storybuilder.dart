@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 class StoryBuilderPage extends StatefulWidget {
+  const StoryBuilderPage({super.key});
+
   @override
   _StoryBuilderPageState createState() => _StoryBuilderPageState();
 }

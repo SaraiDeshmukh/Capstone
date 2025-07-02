@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../activitiespage.dart';
 import '../../../progressreport.dart';
-import '../../assessment/pages/assessmentpage.dart';
 
 class LearningDashboard extends StatelessWidget {
   final String studentName;
@@ -51,12 +50,7 @@ class LearningDashboard extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder:
-                          (context) => ProgressReportPage(
-                            pronunciationData: [80, 85, 90],
-                            wpmData: [30, 40, 45],
-                            grammarScores: [70, 75, 80],
-                            weeks: ['Week 1', 'Week 2', 'Week 3'],
-                          ),
+                          (context) => ProgressReportPage(),
                     ),
                   ),
             ),
@@ -64,13 +58,13 @@ class LearningDashboard extends StatelessWidget {
               context,
               title: '📝 Retake CEFR Assessment',
               subtitle: 'Check your current reading level',
-              onTap:
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const UnifiedAssessmentStepper(),
-                    ),
-                  ),
+             onTap: () => Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (context) => ProgressReportPage(),
+  ),
+),
+
             ),
           ],
         ),
