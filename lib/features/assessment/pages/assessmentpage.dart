@@ -1,11 +1,11 @@
-// UnifiedAssessmentStepper updated with color scheme, confetti animation, and animated feedback
-
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:lottie/lottie.dart';
 import 'dart:math';
 import '../../../cefr_data.dart';
 import '../../../user_session.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 
 class UnifiedAssessmentStepper extends StatefulWidget {
   const UnifiedAssessmentStepper({super.key});
@@ -40,6 +40,32 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> wit
   List<List<String>> jumbledUserOrders = List.generate(6, (_) => []);
   List<List<String>> jumbledWords = [];
 
+void _clearSpeechFields() {
+  // Stop any active listening
+  if (_isListening) {
+    _speech.stop();
+  }
+  
+  // Clear all speech-related state
+  setState(() {
+    _spokenText = '';
+    _comprehensionAnswer = '';
+    _isListening = false;
+    _isComprehension = false;
+    _confidence = 1.0;
+  });
+}
+
+void _tryAgain() {
+  _clearSpeechFields();
+  // Reset any timing if needed
+  _startTime = null;
+  _endTime = null;
+}
+
+  // Add TextEditingController for better input management
+  final List<TextEditingController> _spellingControllers = List.generate(6, (_) => TextEditingController());
+
   List<int> pronunciationScores = [];
   List<int> speedScores = [];
   List<int> spellingScores = [];
@@ -69,6 +95,10 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> wit
   @override
   void dispose() {
     _feedbackController.dispose();
+    // Dispose all text controllers
+    for (var controller in _spellingControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -84,154 +114,169 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> wit
   }
 
   void _nextStep() {
-    setState(() {
-      if (_currentStep == 1 && readingIndex < 6) {
-        final score = _evaluatePronunciation(readingTasks[readingIndex].passage);
-        pronunciationScores.add(score);
-        speedScores.add(_evaluateSpeed());
-        _showFeedback(score >= 20);
-        readingIndex++;
-        if (readingIndex < 6) return;
-      } else if (_currentStep == 2 && comprehensionIndex < 6) {
-        if (_hasReadComprehensionText) {
-          final score = _evaluateComprehension(comprehensionTasks[comprehensionIndex].expectedKeywords);
-          comprehensionScores.add(score);
-          _showFeedback(score >= 15);
-          comprehensionIndex++;
-          _hasReadComprehensionText = false;
-          if (comprehensionIndex < 6) return;
-        } else {
-          _hasReadComprehensionText = true;
-          return;
-        }
-      } else if (_currentStep == 3 && spellingIndex < 6) {
-        final score = _evaluateSpelling(spellingInputs[spellingIndex], spellingTasksSelected[spellingIndex].answer);
-        spellingScores.add(score);
-        _showFeedback(score >= 20);
-        spellingIndex++;
-        if (spellingIndex < 6) return;
-      } else if (_currentStep == 4 && jumbleIndex < 6) {
-        final score = _evaluateJumble(jumbledUserOrders[jumbleIndex], jumbleTasksSelected[jumbleIndex].correctOrder);
-        grammarScores.add(score);
-        _showFeedback(score >= 15);
-        jumbleIndex++;
-        if (jumbleIndex < 6) return;
-      }
-
-      if (_currentStep == 4 && jumbleIndex == 6) {
-        _showLottie = true;
-        Future.delayed(const Duration(seconds: 3), () {
-          setState(() {
-            _showLottie = false;
-            _currentStep++;
-          });
-        });
+  setState(() {
+    if (_currentStep == 1 && readingIndex < 6) {
+      final score = _evaluatePronunciation(readingTasks[readingIndex].passage);
+      pronunciationScores.add(score);
+      speedScores.add(_evaluateSpeed());
+      _showFeedback(score >= 20);
+      readingIndex++;
+      if (readingIndex < 6) {
+        // Properly clear speech fields when moving to next reading task
+        _clearSpeechFields();
         return;
       }
+    } else if (_currentStep == 2 && comprehensionIndex < 6) {
+      if (_hasReadComprehensionText) {
+        final score = _evaluateComprehension(comprehensionTasks[comprehensionIndex].expectedKeywords);
+        comprehensionScores.add(score);
+        _showFeedback(score >= 15);
+        comprehensionIndex++;
+        _hasReadComprehensionText = false;
+        if (comprehensionIndex < 6) {
+          // Properly clear speech fields when moving to next comprehension task
+          _clearSpeechFields();
+          return;
+        }
+      } else {
+        _hasReadComprehensionText = true;
+        return;
+      }
+    } else if (_currentStep == 3 && spellingIndex < 6) {
+      final input = spellingInputs[spellingIndex];
+final answer = spellingTasksSelected[spellingIndex].answer;
+final score = input.trim().isEmpty ? 0 : _evaluateSpelling(input, answer);
+      spellingScores.add(score);
+      _showFeedback(score >= 20);
+      spellingIndex++;
+      if (spellingIndex < 6) {
+        spellingInputs[spellingIndex] = '';
+        _spellingControllers[spellingIndex].clear();
+      }
+      if (spellingIndex < 6) return;
+    } else if (_currentStep == 4 && jumbleIndex < 6) {
+      final score = _evaluateJumble(jumbledUserOrders[jumbleIndex], jumbleTasksSelected[jumbleIndex].correctOrder);
+      grammarScores.add(score);
+      _showFeedback(score >= 15);
+      jumbleIndex++;
+      if (jumbleIndex < 6) return;
+    }
 
-      _currentStep++;
-    });
-  }
-
-  Widget _buildFeedbackIcon() {
-    return _showFeedbackIcon
-        ? Positioned(
-            top: 100,
-            child: AnimatedBuilder(
-              animation: _feedbackController,
-              builder: (context, child) => Transform.scale(
-                scale: 1 + (_feedbackController.value * 0.5),
-                child: Icon(
-                  _lastAnswerCorrect ? Icons.star : Icons.cancel,
-                  color: _lastAnswerCorrect ? Colors.yellow : Colors.red,
-                  size: 64,
-                ),
-              ),
-            ),
-          )
-        : const SizedBox();
-  }
-  void _startListening() async {
-  _spokenText = '';
-  _comprehensionAnswer = '';
-  bool available = await _speech.initialize(
-    onStatus: (val) => setState(() => _isListening = val == 'listening'),
-    onError: (val) => print('Error: $val'),
-  );
-  if (available) {
-    _speech.listen(
-      onResult: (val) {
+    if (_currentStep == 4 && jumbleIndex == 6) {
+      _showLottie = true;
+      Future.delayed(const Duration(seconds: 3), () {
         setState(() {
-          if (_isComprehension) {
-            _comprehensionAnswer = val.recognizedWords;
-          } else {
-            _spokenText = val.recognizedWords;
-          }
-          _confidence = val.confidence;
+          _showLottie = false;
+          _currentStep++;
         });
-      },
-    );
-  }
+      });
+      return;
+    }
+
+    _currentStep++;
+  });
 }
 
-void _stopListening() {
+  Widget _buildFeedbackIcon() {
+  return _showFeedbackIcon
+      ? Positioned(
+          top: 500,
+          child: AnimatedBuilder(
+            animation: _feedbackController,
+            builder: (context, child) => Transform.scale(
+              scale: 1 + (_feedbackController.value * 0.5),
+              child: Icon(
+                _lastAnswerCorrect ? Icons.star : Icons.cancel,
+                color: _lastAnswerCorrect ? Colors.yellow : Colors.red,
+                size: 64,
+              ),
+            ),
+          ),
+        )
+      : const SizedBox();
+}
+  
+  void _startListening() async {
+    _spokenText = '';
+    _comprehensionAnswer = '';
+    bool available = await _speech.initialize(
+      onStatus: (val) => setState(() => _isListening = val == 'listening'),
+      onError: (val) => print('Error: $val'),
+    );
+    if (available) {
+      _speech.listen(
+        onResult: (val) {
+          setState(() {
+            if (_isComprehension) {
+              _comprehensionAnswer = val.recognizedWords;
+            } else {
+              _spokenText = val.recognizedWords;
+            }
+            _confidence = val.confidence;
+          });
+        },
+      );
+    }
+  }
+
+ void _stopListening() {
   _speech.stop();
+  _endTime = DateTime.now();
   setState(() => _isListening = false);
 }
 
-int _evaluatePronunciation(String passage) {
-  final spoken = _spokenText.toLowerCase().trim();
-  final target = passage.toLowerCase().trim();
-  final spokenWords = spoken.split(' ');
-  final targetWords = target.split(' ');
-  int matchCount = 0;
-  for (int i = 0; i < spokenWords.length && i < targetWords.length; i++) {
-    if (spokenWords[i] == targetWords[i]) matchCount++;
+  int _evaluatePronunciation(String passage) {
+    final spoken = _spokenText.toLowerCase().trim();
+    final target = passage.toLowerCase().trim();
+    final spokenWords = spoken.split(' ');
+    final targetWords = target.split(' ');
+    int matchCount = 0;
+    for (int i = 0; i < spokenWords.length && i < targetWords.length; i++) {
+      if (spokenWords[i] == targetWords[i]) matchCount++;
+    }
+    return ((matchCount / targetWords.length) * 40).round();
   }
-  return ((matchCount / targetWords.length) * 40).round();
-}
 
-int _evaluateSpeed() {
-  if (_startTime == null || _endTime == null) return 0;
-  final seconds = _endTime!.difference(_startTime!).inSeconds;
-  final wordCount = _spokenText.split(' ').length;
-  final wpm = (wordCount / seconds) * 60;
-  if (wpm >= 90) return 20;
-  if (wpm >= 70) return 17;
-  if (wpm >= 50) return 13;
-  if (wpm >= 30) return 8;
-  return 4;
-}
-
-int _evaluateComprehension(List<String> keywords) {
-  int match = 0;
-  for (var keyword in keywords) {
-    if (_comprehensionAnswer.toLowerCase().contains(keyword)) match++;
+  int _evaluateSpeed() {
+    if (_startTime == null || _endTime == null) return 0;
+    final seconds = _endTime!.difference(_startTime!).inSeconds;
+    final wordCount = _spokenText.split(' ').length;
+    final wpm = (wordCount / seconds) * 60;
+    if (wpm >= 90) return 20;
+    if (wpm >= 70) return 17;
+    if (wpm >= 50) return 13;
+    if (wpm >= 30) return 8;
+    return 4;
   }
-  return (match / keywords.length * 20).round();
-}
 
-int _evaluateSpelling(String input, String answer) =>
-    input.toLowerCase() == answer.toLowerCase() ? 20 : 10;
-
-int _evaluateJumble(List<String> userOrder, List<String> correctOrder) {
-  int match = 0;
-  for (int i = 0; i < correctOrder.length && i < userOrder.length; i++) {
-    if (userOrder[i] == correctOrder[i]) match++;
+  int _evaluateComprehension(List<String> keywords) {
+    int match = 0;
+    for (var keyword in keywords) {
+      if (_comprehensionAnswer.toLowerCase().contains(keyword)) match++;
+    }
+    return (match / keywords.length * 20).round();
   }
-  return ((match / correctOrder.length) * 20).round();
-}
 
-String _mapCEFRLevel(int total) {
-  final percent = (total / 600) * 100;
-  if (percent < 40) return 'A1';
-  if (percent < 60) return 'A2';
-  if (percent < 75) return 'B1';
-  if (percent < 90) return 'B2';
-  if (percent < 100) return 'C1';
-  return 'C2';
-}
+  int _evaluateSpelling(String input, String answer) =>
+      input.toLowerCase() == answer.toLowerCase() ? 20 : 10;
 
+  int _evaluateJumble(List<String> userOrder, List<String> correctOrder) {
+    int match = 0;
+    for (int i = 0; i < correctOrder.length && i < userOrder.length; i++) {
+      if (userOrder[i] == correctOrder[i]) match++;
+    }
+    return ((match / correctOrder.length) * 20).round();
+  }
+
+  String _mapCEFRLevel(int total) {
+    final percent = (total / 600) * 100;
+    if (percent < 40) return 'A1';
+    if (percent < 60) return 'A2';
+    if (percent < 75) return 'B1';
+    if (percent < 90) return 'B2';
+    if (percent < 100) return 'C1';
+    return 'C2';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +293,11 @@ String _mapCEFRLevel(int total) {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          title: const Text("CEFR Assessment"),
+          title: Text(
+  "CEFR Assessment",
+  style: GoogleFonts.leagueSpartan(fontSize: 22, fontWeight: FontWeight.bold),
+),
+
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Stack(
@@ -260,62 +309,146 @@ String _mapCEFRLevel(int total) {
               currentStep: _currentStep,
               onStepContinue: _currentStep < 5 ? _nextStep : null,
               controlsBuilder: (context, _) => _currentStep < 5
-                  ? ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFBE0B),
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                      ),
-                      onPressed: _nextStep,
-                      child: const Text("🎉 Next Challenge!"),
-                    )
-                  : const SizedBox(),
+    ? Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFFFBE0B),
+            foregroundColor: Colors.black,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+          onPressed: _nextStep,
+          child: const Text("Next!"),
+        ),
+      )
+    : const SizedBox(),
               steps: [
-                Step(title: const Text('Welcome'), content: _buildContainer(const Text("🎯 Let's start your fun assessment!"))),
-                Step(title: const Text('Reading'), content: _buildContainer(Column(children: [
-                  Text(readingIndex < 6 ? readingTasks[readingIndex].passage : 'Done!'),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: _isListening ? _stopListening : _startListening,
-                    icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
-                    label: Text(_isListening ? 'Stop' : 'Start Reading'),
-                  ),
-                  Text('Spoken: $_spokenText'),
-                ]))),
-                Step(title: const Text('Comprehension'), content: _buildContainer(Column(children: [
-                  if (!_hasReadComprehensionText) ...[
-                    Text(comprehensionIndex < 6 ? comprehensionTasks[comprehensionIndex].passage : 'Done!'),
-                    ElevatedButton(
-                      onPressed: () => setState(() => _hasReadComprehensionText = true),
-                      child: const Text("📖 Done Reading"),
-                    )
-                  ] else ...[
-                    Text(comprehensionIndex < 6 ? comprehensionTasks[comprehensionIndex].question : 'Done!'),
-                    ElevatedButton.icon(
-                      onPressed: _isListening ? _stopListening : () {
-                        setState(() => _isComprehension = true);
-                        _startListening();
-                      },
-                      icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
-                      label: Text(_isListening ? 'Stop' : 'Answer'),
-                    ),
-                    Text('Answer: $_comprehensionAnswer'),
-                  ]
-                ]))),
-                Step(title: const Text('Spelling'), content: _buildContainer(spellingIndex < 6 ? Column(children: [
+                Step(title: const Text('Welcome'), content: _buildContainer(const Text("Ready to go on an adventure? Let's start your assessment!"))),
+                Step(title: const Text('Reading'), content: _buildContainer(Column(children: [Text("Read this passage aloud as clear as you can!", style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 12),
+  Text(readingIndex < 6 ? readingTasks[readingIndex].passage : 'Done!'),
+  const SizedBox(height: 12),
+  Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      ElevatedButton.icon(
+        onPressed: _isListening ? _stopListening : () {
+          _startTime = DateTime.now();
+          _startListening();
+        },
+        icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
+        label: Text(_isListening ? 'Stop Speaking' : 'Start Speaking'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _isListening ? Colors.red : Colors.green,
+          foregroundColor: Colors.white,
+        ),
+      ),
+      const SizedBox(width: 10),
+      ElevatedButton.icon(
+        onPressed: _tryAgain,
+        icon: const Icon(Icons.refresh),
+        label: const Text('Try Again'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.orange,
+          foregroundColor: Colors.white,
+        ),
+      ),
+    ],
+  ),
+  const SizedBox(height: 12),
+  Container(
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Colors.grey),
+    ),
+    child: Text(
+      'Spoken: $_spokenText',
+      style: const TextStyle(fontSize: 14),
+    ),
+  ),
+]))),
+Step(title: const Text('Comprehension'), content: _buildContainer(Column(children: [Text("Read and answer the question in full sentences.", style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 12),
+
+  if (!_hasReadComprehensionText) ...[
+    Text(comprehensionIndex < 6 ? comprehensionTasks[comprehensionIndex].passage : 'Done!'),
+    const SizedBox(height: 8), // add this line above the button
+ElevatedButton(
+  onPressed: () => setState(() => _hasReadComprehensionText = true),
+  child: const Text("Done Reading"),
+),
+
+  ] else ...[
+    Text(comprehensionIndex < 6 ? comprehensionTasks[comprehensionIndex].question : 'Done!'),
+    const SizedBox(height: 12),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ElevatedButton.icon(
+          onPressed: _isListening ? _stopListening : () {
+            setState(() => _isComprehension = true);
+            _startListening();
+          },
+          icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
+          label: Text(_isListening ? 'Stop Speaking' : 'Start Speaking'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _isListening ? Colors.red : Colors.green,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 10),
+        ElevatedButton.icon(
+          onPressed: _tryAgain,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Try Again'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 12),
+    Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey),
+      ),
+      child: Text(
+        'Answer: $_comprehensionAnswer',
+        style: const TextStyle(fontSize: 14),
+      ),
+    ),
+  ]
+]))),
+                Step(title: const Text('Spelling'), content: _buildContainer(spellingIndex < 6 ? Column(children: [Text("Fill in the blanks to spell the correct word!", style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 12),
+
                   Text(spellingTasksSelected[spellingIndex].prompt),
                   const SizedBox(height: 16),
                   _buildBlankBoxes(spellingTasksSelected[spellingIndex].answer),
                   const SizedBox(height: 12),
                   TextField(
+                    controller: _spellingControllers[spellingIndex],
                     onChanged: (val) => setState(() => spellingInputs[spellingIndex] = val),
                     textAlign: TextAlign.center,
                     decoration: const InputDecoration(hintText: 'Type your answer'),
                   ),
                 ]) : const Text("Done!"))),
-                Step(title: const Text('Word Jumble'), content: _buildContainer(_buildDragAndDropJumble())),
+                Step(title: const Text('Word Jumble'), content: _buildContainer(Column(
+  children: [
+    Text(" Arrange the words to make a correct sentence!", style: TextStyle(fontWeight: FontWeight.bold)),
+    const SizedBox(height: 12),
+    _buildDragAndDropJumble(),
+  ],
+))),
+
                 Step(title: const Text('Results'), content: _buildContainer(Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Text("Pronunciation Total: ${pronunciationScores.fold(0, (a, b) => a + b)}"),
                   Text("Speed Total: ${speedScores.fold(0, (a, b) => a + b)}"),
@@ -330,15 +463,27 @@ String _mapCEFRLevel(int total) {
                   const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: () => Navigator.pushReplacementNamed(context, '/activities'),
-                    child: const Text("✅ Try Activities"),
+                    child: const Text("Try Activities"),
                   ),
-                ]))),
+                const SizedBox(height: 16),
+ElevatedButton.icon(
+  icon: const Icon(Icons.login),
+  onPressed: () => Navigator.pushNamed(context, '/signup'),
+  label: const Text("Login/Signup to save your results"),
+  style: ElevatedButton.styleFrom(
+    backgroundColor: Color(0xFF80ED99),
+    foregroundColor: Colors.black,
+    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+),
+]))),
               ],
             ),
             if (_showLottie)
               Positioned.fill(
                 child: Lottie.asset(
-                  'assets/animations/confetti.lottie',
+                  'assets/confetti.lottie',
                   repeat: false,
                   fit: BoxFit.cover,
                 ),
@@ -354,7 +499,7 @@ String _mapCEFRLevel(int total) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB5E8),
+        color: const Color.fromARGB(255, 255, 181, 187),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4))
@@ -365,29 +510,29 @@ String _mapCEFRLevel(int total) {
   }
 
   Widget _buildBlankBoxes(String answer) {
-  final input = spellingInputs[spellingIndex];
-  return Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: List.generate(answer.length, (i) {
-      return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        width: 30,
-        height: 40,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.black),
-          color: i < input.length ? Colors.white : Colors.grey[300],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          i < input.length ? input[i].toUpperCase() : '',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-      );
-    }),
-  );
-}
+    final input = spellingInputs[spellingIndex];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(answer.length, (i) {
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          width: 30,
+          height: 40,
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.black),
+            color: i < input.length ? Colors.white : Colors.grey[300],
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            i < input.length ? input[i].toUpperCase() : '',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+        );
+      }),
+    );
+  }
 
-Widget _buildDragAndDropJumble() {
+ Widget _buildDragAndDropJumble() {
   if (jumbleIndex >= jumbledWords.length) return const Text("Done!");
   final correctAnswer = jumbleTasksSelected[jumbleIndex].correctOrder;
   final currentPlaced = jumbledUserOrders[jumbleIndex];
@@ -395,53 +540,75 @@ Widget _buildDragAndDropJumble() {
 
   return Column(
     children: [
-      Wrap(
-        spacing: 8,
-        alignment: WrapAlignment.center,
-        children: List.generate(correctAnswer.length, (i) => DragTarget<String>(
-          onAccept: (data) => setState(() {
-            currentPlaced.add(data);
-            currentAvailable.remove(data);
-          }),
-          builder: (context, _, __) => Container(
-            width: 60,
-            height: 40,
-            alignment: Alignment.center,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(
-              color: i < currentPlaced.length ? Colors.teal[100] : Colors.grey[200],
-              border: Border.all(color: Colors.black),
+      // Horizontal row of drop targets (blanks)
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(correctAnswer.length, (i) => Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            child: DragTarget<String>(
+              onAccept: (data) => setState(() {
+                currentPlaced.add(data);
+                currentAvailable.remove(data);
+              }),
+              builder: (context, candidateData, rejectedData) => Container(
+                constraints: const BoxConstraints(minWidth: 60, maxWidth: 120),
+                height: 45,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: i < currentPlaced.length ? Colors.teal[100] : Colors.grey[200],
+                  border: Border.all(color: Colors.black, width: 2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  i < currentPlaced.length ? currentPlaced[i] : '',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             ),
-            child: Text(i < currentPlaced.length ? currentPlaced[i] : ''),
-          ),
-        )),
+          )),
+        ),
       ),
-      const SizedBox(height: 16),
-      Wrap(
-        spacing: 8,
-        alignment: WrapAlignment.center,
-        children: currentAvailable.map((word) => Draggable<String>(
-          data: word,
-          feedback: Material(color: Colors.transparent, child: _letterTile(word)),
-          childWhenDragging: Opacity(opacity: 0.4, child: _letterTile(word)),
-          child: _letterTile(word),
-        )).toList(),
+      const SizedBox(height: 20),
+      // Horizontal row of draggable tiles
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: currentAvailable.map((word) => Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            child: Draggable<String>(
+              data: word,
+              feedback: Material(color: Colors.transparent, child: _letterTile(word)),
+              childWhenDragging: Opacity(opacity: 0.4, child: _letterTile(word)),
+              child: _letterTile(word),
+            ),
+          )).toList(),
+        ),
       ),
     ],
   );
 }
 
-Widget _letterTile(String letter) {
+  Widget _letterTile(String letter) {
   return Container(
-    width: 60,
-    height: 40,
+    constraints: const BoxConstraints(minWidth: 60, maxWidth: 120),
+    height: 45,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: Colors.teal.shade300,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Colors.teal.shade600, width: 2),
     ),
-    child: Text(letter, style: const TextStyle(fontSize: 16, color: Colors.white)),
+    child: Text(
+      letter, 
+      style: const TextStyle(fontSize: 14, color: Colors.white, fontWeight: FontWeight.bold),
+      textAlign: TextAlign.center,
+    ),
   );
 }
 }
-

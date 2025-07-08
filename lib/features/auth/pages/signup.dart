@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../../user_session.dart';
+import '../../auth/provider/auth_provider.dart'; // Update path as needed
 
 class SignUpPage extends StatelessWidget {
   const SignUpPage({super.key});
@@ -46,41 +48,62 @@ class SignUpPage extends StatelessWidget {
                 obscure: true,
               ),
               const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: () {
-                  // Basic password match check
-                  if (passwordController.text ==
-                      confirmPasswordController.text) {
-                    UserSession.studentName =
-                        nameController.text.trim().isEmpty
-                            ? 'Learner'
-                            : nameController.text.trim();
-                    UserSession.cefrLevel =
-                        'A1'; // Default level; can be customized
 
-                    Navigator.pushReplacementNamed(context, '/dashboard');
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Passwords do not match')),
-                    );
-                  }
+              // Sign Up Button with FirebaseAuthProvider
+              Consumer<FirebaseAuthProvider>(
+                builder: (context, provider, _) {
+                  return ElevatedButton(
+                    onPressed: () async {
+                      if (passwordController.text !=
+                          confirmPasswordController.text) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Passwords do not match'),
+                          ),
+                        );
+                        return;
+                      }
+
+                      final result = await provider.signUp(
+                        emailController.text.trim(),
+                        passwordController.text.trim(),
+                      );
+
+                      if (result) {
+                        UserSession.studentName =
+                            nameController.text.trim().isEmpty
+                                ? 'Learner'
+                                : nameController.text.trim();
+                        UserSession.cefrLevel = 'A1'; // default level
+
+                        Navigator.pushReplacementNamed(context, '/dashboard');
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Sign Up failed. Try again.'),
+                          ),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.black,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 60,
+                        vertical: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: Text(
+                      'Create Account',
+                      style: GoogleFonts.raleway(fontSize: 16),
+                    ),
+                  );
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 60,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                ),
-                child: Text(
-                  'Create Account',
-                  style: GoogleFonts.raleway(fontSize: 16),
-                ),
               ),
+
               const SizedBox(height: 20),
               TextButton(
                 onPressed: () {
@@ -120,3 +143,4 @@ class SignUpPage extends StatelessWidget {
     );
   }
 }
+
