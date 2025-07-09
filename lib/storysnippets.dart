@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 import 'cefr_data.dart';
 
 class StorySnippetsPage extends StatefulWidget {
@@ -10,7 +10,8 @@ class StorySnippetsPage extends StatefulWidget {
   State<StorySnippetsPage> createState() => _StorySnippetsPageState();
 }
 
-class _StorySnippetsPageState extends State<StorySnippetsPage> with SingleTickerProviderStateMixin {
+class _StorySnippetsPageState extends State<StorySnippetsPage>
+    with SingleTickerProviderStateMixin {
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isListening = false;
   String _spokenAnswer = '';
@@ -39,7 +40,10 @@ class _StorySnippetsPageState extends State<StorySnippetsPage> with SingleTicker
     super.initState();
     levelIndex = levels.indexOf(UserSession.cefrLevel);
     _loadStoriesForLevel();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -62,15 +66,18 @@ class _StorySnippetsPageState extends State<StorySnippetsPage> with SingleTicker
   void _startListening() async {
     _spokenAnswer = '';
     bool available = await _speech.initialize(
-      onStatus: (status) => setState(() => _isListening = status == 'listening'),
+      onStatus:
+          (status) => setState(() => _isListening = status == 'listening'),
       onError: (error) => print('Error: $error'),
     );
     if (available) {
-      _speech.listen(onResult: (val) {
-        setState(() {
-          _spokenAnswer = val.recognizedWords;
-        });
-      });
+      _speech.listen(
+        onResult: (val) {
+          setState(() {
+            _spokenAnswer = val.recognizedWords;
+          });
+        },
+      );
     }
   }
 
@@ -81,9 +88,10 @@ class _StorySnippetsPageState extends State<StorySnippetsPage> with SingleTicker
   }
 
   void _evaluate() {
-    final originalWords = currentStories[_currentIndex].expectedKeywords
-        .map((k) => k.toLowerCase())
-        .toList();
+    final originalWords =
+        currentStories[_currentIndex].expectedKeywords
+            .map((k) => k.toLowerCase())
+            .toList();
     final spokenWords = _spokenAnswer
         .toLowerCase()
         .replaceAll(RegExp(r'[^\w\s]'), ' ')
@@ -146,126 +154,159 @@ class _StorySnippetsPageState extends State<StorySnippetsPage> with SingleTicker
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
-        child: _showIntro
-            ? Center(
-                child: Column(
+        child:
+            _showIntro
+                ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Listen to the story and answer the question!\nSpeak clearly and in full sentences.",
+                        style: TextStyle(fontSize: 20),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () => setState(() => _showIntro = false),
+                        child: const Text("Start Activity"),
+                      ),
+                    ],
+                  ),
+                )
+                : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      "Listen to the story and answer the question!\nSpeak clearly and in full sentences.",
-                      style: TextStyle(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: () => setState(() => _showIntro = false),
-                      child: const Text("Start Activity"),
-                    ),
+                    if (!_showQuestion)
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16.0,
+                                ),
+                                child: Text(
+                                  current.passage,
+                                  style: const TextStyle(fontSize: 18),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              ElevatedButton(
+                                onPressed:
+                                    () => setState(() => _showQuestion = true),
+                                child: const Text("Show Question"),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16.0,
+                                ),
+                                child: Text(
+                                  current.question,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed:
+                                    _isListening
+                                        ? _stopListening
+                                        : _startListening,
+                                icon: Icon(
+                                  _isListening ? Icons.stop : Icons.mic,
+                                ),
+                                label: Text(
+                                  _isListening
+                                      ? 'Stop Listening'
+                                      : 'Speak Answer',
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16.0,
+                                ),
+                                child: Text(
+                                  'You said: $_spokenAnswer',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              if (_hasAnswered)
+                                Column(
+                                  children: [
+                                    AnimatedBuilder(
+                                      animation: _iconController,
+                                      builder: (context, child) {
+                                        return Transform.scale(
+                                          scale:
+                                              1.0 +
+                                              (_iconController.value * 0.5),
+                                          child: Icon(
+                                            _wasCorrect
+                                                ? Icons.star
+                                                : Icons.cancel,
+                                            color:
+                                                _wasCorrect
+                                                    ? Colors.yellow
+                                                    : Colors.red,
+                                            size: 48,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      _feedback,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color:
+                                            _wasCorrect
+                                                ? Colors.green
+                                                : Colors.red,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              const SizedBox(height: 20),
+                              if (_hasAnswered)
+                                ElevatedButton(
+                                  onPressed: _nextStory,
+                                  child: const Text('Next'),
+                                ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Score: $score/10  |  Streak: $correctStreak',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (!_showQuestion)
-                    Expanded(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                              child: Text(
-                                current.passage,
-                                style: const TextStyle(fontSize: 18),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            ElevatedButton(
-                              onPressed: () => setState(() => _showQuestion = true),
-                              child: const Text("Show Question"),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                              child: Text(
-                                current.question,
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: _isListening ? _stopListening : _startListening,
-                              icon: Icon(_isListening ? Icons.stop : Icons.mic),
-                              label: Text(_isListening ? 'Stop Listening' : 'Speak Answer'),
-                            ),
-                            const SizedBox(height: 12),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                              child: Text(
-                                'You said: $_spokenAnswer',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            if (_hasAnswered)
-                              Column(
-                                children: [
-                                  AnimatedBuilder(
-                                    animation: _iconController,
-                                    builder: (context, child) {
-                                      return Transform.scale(
-                                        scale: 1.0 + (_iconController.value * 0.5),
-                                        child: Icon(
-                                          _wasCorrect ? Icons.star : Icons.cancel,
-                                          color: _wasCorrect ? Colors.yellow : Colors.red,
-                                          size: 48,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _feedback,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: _wasCorrect ? Colors.green : Colors.red,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            const SizedBox(height: 20),
-                            if (_hasAnswered)
-                              ElevatedButton(
-                                onPressed: _nextStory,
-                                child: const Text('Next'),
-                              ),
-                            const SizedBox(height: 16),
-                            Text('Score: $score/10  |  Streak: $correctStreak',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
       ),
     );
   }
 }
-
-

@@ -1,7 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../../user_session.dart';
+import '../../../core/local/user_session.dart';
 import '../../auth/provider/auth_provider.dart'; // Update path as needed
 
 class SignUpPage extends StatelessWidget {
@@ -52,55 +53,61 @@ class SignUpPage extends StatelessWidget {
               // Sign Up Button with FirebaseAuthProvider
               Consumer<FirebaseAuthProvider>(
                 builder: (context, provider, _) {
-                  return ElevatedButton(
-                    onPressed: () async {
-                      if (passwordController.text !=
-                          confirmPasswordController.text) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Passwords do not match'),
-                          ),
-                        );
-                        return;
-                      }
+                  return provider.loading
+                      ? Center(child: CircularProgressIndicator())
+                      : ElevatedButton(
+                        onPressed: () async {
+                          if (passwordController.text !=
+                              confirmPasswordController.text) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Passwords do not match'),
+                              ),
+                            );
+                            return;
+                          }
 
-                      final result = await provider.signUp(
-                        emailController.text.trim(),
-                        passwordController.text.trim(),
+                          final result = await provider.signUp(
+                            emailController.text.trim(),
+                            passwordController.text.trim(),
+                            nameController.text.trim(),
+                          );
+
+                          if (result) {
+                            UserSession.studentName =
+                                nameController.text.trim().isEmpty
+                                    ? 'Learner'
+                                    : nameController.text.trim();
+                            UserSession.cefrLevel = 'A1'; // default level
+
+                            Navigator.pushReplacementNamed(
+                              context,
+                              '/dashboard',
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Sign Up failed. Try again.'),
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 60,
+                            vertical: 16,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                        ),
+                        child: Text(
+                          'Create Account',
+                          style: GoogleFonts.raleway(fontSize: 16),
+                        ),
                       );
-
-                      if (result) {
-                        UserSession.studentName =
-                            nameController.text.trim().isEmpty
-                                ? 'Learner'
-                                : nameController.text.trim();
-                        UserSession.cefrLevel = 'A1'; // default level
-
-                        Navigator.pushReplacementNamed(context, '/dashboard');
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Sign Up failed. Try again.'),
-                          ),
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 60,
-                        vertical: 16,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                    ),
-                    child: Text(
-                      'Create Account',
-                      style: GoogleFonts.raleway(fontSize: 16),
-                    ),
-                  );
                 },
               ),
 
@@ -143,4 +150,3 @@ class SignUpPage extends StatelessWidget {
     );
   }
 }
-

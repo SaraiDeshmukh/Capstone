@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'cefr_data.dart';
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 
 class JumbledSpellingPage extends StatefulWidget {
   const JumbledSpellingPage({super.key});
@@ -9,7 +9,8 @@ class JumbledSpellingPage extends StatefulWidget {
   State<JumbledSpellingPage> createState() => _JumbledSpellingPageState();
 }
 
-class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTickerProviderStateMixin {
+class _JumbledSpellingPageState extends State<JumbledSpellingPage>
+    with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   late String currentLevel;
   List<SpellingTask> levelWords = [];
@@ -26,7 +27,10 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
   void initState() {
     super.initState();
     currentLevel = UserSession.cefrLevel;
-    _starController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _starController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
     _loadNewQuestionSet();
   }
 
@@ -37,7 +41,8 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
   }
 
   void _loadNewQuestionSet() {
-    final pool = spellingTasks.where((w) => w.level == currentLevel).toList()..shuffle();
+    final pool =
+        spellingTasks.where((w) => w.level == currentLevel).toList()..shuffle();
     levelWords = pool.take(10).toList();
     currentIndex = 0;
     correctInARow = 0;
@@ -97,19 +102,20 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
 
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text("🎉 Level Up!"),
-          content: Text("Great job! You've advanced to level $newLevel."),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _loadNewQuestionSet();
-              },
-              child: const Text("Continue"),
+        builder:
+            (context) => AlertDialog(
+              title: const Text("🎉 Level Up!"),
+              content: Text("Great job! You've advanced to level $newLevel."),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    _loadNewQuestionSet();
+                  },
+                  child: const Text("Continue"),
+                ),
+              ],
             ),
-          ],
-        ),
       );
     }
   }
@@ -139,7 +145,7 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
                 ElevatedButton(
                   onPressed: () => setState(() => showIntro = false),
                   child: const Text('Start'),
-                )
+                ),
               ],
             ),
           ),
@@ -156,12 +162,12 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
         foregroundColor: Colors.black,
       ),
       body: Padding(
-  padding: const EdgeInsets.all(24),
-  child: Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
               const Text(
                 'Drag the letters to form the correct word!',
                 style: TextStyle(fontSize: 18),
@@ -170,7 +176,10 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
               const SizedBox(height: 16),
               Text(
                 task.prompt,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
@@ -179,21 +188,27 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
                 alignment: WrapAlignment.center,
                 children: List.generate(placedLetters.length, (index) {
                   return DragTarget<String>(
-                    onAcceptWithDetails: (details) => setState(() => placedLetters[index] = details.data),
-                    builder: (context, _, __) => Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      decoration: BoxDecoration(
-                        color: placedLetters[index].isEmpty ? Colors.grey[200] : Colors.teal[100],
-                        border: Border.all(color: Colors.black),
-                      ),
-                      child: Text(
-                        placedLetters[index],
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                    ),
+                    onAcceptWithDetails:
+                        (details) =>
+                            setState(() => placedLetters[index] = details.data),
+                    builder:
+                        (context, _, __) => Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            color:
+                                placedLetters[index].isEmpty
+                                    ? Colors.grey[200]
+                                    : Colors.teal[100],
+                            border: Border.all(color: Colors.black),
+                          ),
+                          child: Text(
+                            placedLetters[index],
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
                   );
                 }),
               ),
@@ -201,20 +216,21 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
               Wrap(
                 spacing: 8,
                 alignment: WrapAlignment.center,
-                children: shuffledLetters.map((letter) {
-                  return Draggable<String>(
-                    data: letter,
-                    feedback: Material(
-                      color: Colors.transparent,
-                      child: _letterTile(letter),
-                    ),
-                    childWhenDragging: Opacity(
-                      opacity: 0.4,
-                      child: _letterTile(letter),
-                    ),
-                    child: _letterTile(letter),
-                  );
-                }).toList(),
+                children:
+                    shuffledLetters.map((letter) {
+                      return Draggable<String>(
+                        data: letter,
+                        feedback: Material(
+                          color: Colors.transparent,
+                          child: _letterTile(letter),
+                        ),
+                        childWhenDragging: Opacity(
+                          opacity: 0.4,
+                          child: _letterTile(letter),
+                        ),
+                        child: _letterTile(letter),
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 24),
               if (!showFeedback)
@@ -225,14 +241,15 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
               if (showFeedback) ...[
                 AnimatedBuilder(
                   animation: _starController,
-                  builder: (context, child) => Transform.scale(
-                    scale: 1.0 + (_starController.value * 0.5),
-                    child: Icon(
-                      correct ? Icons.star : Icons.cancel,
-                      color: correct ? Colors.yellow : Colors.red,
-                      size: 48,
-                    ),
-                  ),
+                  builder:
+                      (context, child) => Transform.scale(
+                        scale: 1.0 + (_starController.value * 0.5),
+                        child: Icon(
+                          correct ? Icons.star : Icons.cancel,
+                          color: correct ? Colors.yellow : Colors.red,
+                          size: 48,
+                        ),
+                      ),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -242,10 +259,7 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
                 ),
                 const SizedBox(height: 10),
                 if (!correct)
-                  ElevatedButton(
-                    onPressed: _retry,
-                    child: const Text('Retry'),
-                  ),
+                  ElevatedButton(onPressed: _retry, child: const Text('Retry')),
                 const SizedBox(height: 10),
                 ElevatedButton(
                   onPressed: _nextQuestion,
@@ -278,5 +292,3 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage> with SingleTi
     );
   }
 }
-
-

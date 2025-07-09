@@ -1,17 +1,35 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class UserSession {
-  static String cefrLevel = 'A1';       // Public static variable
-  static String studentName = '';       // Public static variable
+class UserSession with ChangeNotifier {
+  static String cefrLevel = 'A1'; // Public static variable
+  static String studentName = ''; // Public static variable
   static int _score = 0;
   static int _correctInARow = 0;
 
-  static Future<void> init() async {
+  String name = "";
+
+  Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    final auth = FirebaseAuth.instance.currentUser;
+    final res =
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(auth!.uid)
+            .get();
+    final user = res.data()!;
+    await setUserName(user['userName']);
+    await setCefrLevel(user['cefrLevel']);
     cefrLevel = prefs.getString('cefrLevel') ?? 'A1';
-    studentName = prefs.getString('userName') ?? '';
+    studentName = prefs.getString('userName') ?? 'Learner';
+    name = studentName;
+
     _score = prefs.getInt('score') ?? 0;
     _correctInARow = prefs.getInt('correctInARow') ?? 0;
+    print(studentName);
+    notifyListeners();
   }
 
   // Removed the getter: static String get cefrLevel => cefrLevel;
@@ -44,4 +62,3 @@ class UserSession {
     await prefs.setInt('correctInARow', value);
   }
 }
-

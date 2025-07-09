@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 import 'cefr_data.dart';
 
 class TongueTwisterChallenge extends StatefulWidget {
@@ -40,7 +40,9 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
   }
 
   void _loadTwisters() {
-    _twisters = tongueTwisters.where((t) => t.level == _currentLevel).toList()..shuffle();
+    _twisters =
+        tongueTwisters.where((t) => t.level == _currentLevel).toList()
+          ..shuffle();
     _currentIndex = 0;
     _correctInARow = 0;
     _spokenText = '';
@@ -74,7 +76,8 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
     _submitted = false;
 
     _speech.listen(
-      onResult: (result) => setState(() => _spokenText = result.recognizedWords),
+      onResult:
+          (result) => setState(() => _spokenText = result.recognizedWords),
       listenFor: const Duration(seconds: 8),
       pauseFor: const Duration(seconds: 2),
       partialResults: false,
@@ -94,19 +97,21 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
     final target = _twisters[_currentIndex].text;
     final duration = DateTime.now().difference(_startTime ?? DateTime.now());
 
-    List<String> spokenWords = _spokenText
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\w\s]'), '')
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .toList();
+    List<String> spokenWords =
+        _spokenText
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^\w\s]'), '')
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .toList();
 
-    List<String> targetWords = target
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\w\s]'), '')
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .toList();
+    List<String> targetWords =
+        target
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^\w\s]'), '')
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .toList();
 
     int matched = 0;
     for (int i = 0; i < targetWords.length && i < spokenWords.length; i++) {
@@ -149,25 +154,39 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
 
   double _ttsRateForLevel(String level) {
     switch (level) {
-      case 'A1': return 0.45;
-      case 'A2': return 0.5;
-      case 'B1': return 0.55;
-      case 'B2': return 0.6;
-      case 'C1': return 0.65;
-      case 'C2': return 0.7;
-      default: return 0.5;
+      case 'A1':
+        return 0.45;
+      case 'A2':
+        return 0.5;
+      case 'B1':
+        return 0.55;
+      case 'B2':
+        return 0.6;
+      case 'C1':
+        return 0.65;
+      case 'C2':
+        return 0.7;
+      default:
+        return 0.5;
     }
   }
 
   double _ttsPitchForLevel(String level) {
     switch (level) {
-      case 'A1': return 1.2;
-      case 'A2': return 1.1;
-      case 'B1': return 1.0;
-      case 'B2': return 0.95;
-      case 'C1': return 0.9;
-      case 'C2': return 0.85;
-      default: return 1.0;
+      case 'A1':
+        return 1.2;
+      case 'A2':
+        return 1.1;
+      case 'B1':
+        return 1.0;
+      case 'B2':
+        return 0.95;
+      case 'C1':
+        return 0.9;
+      case 'C2':
+        return 0.85;
+      default:
+        return 1.0;
     }
   }
 
@@ -220,94 +239,106 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
-          child: _showIntro
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Listen and repeat each tongue twister clearly and quickly!',
-                      style: TextStyle(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: () => setState(() => _showIntro = false),
-                      child: const Text('Start Activity'),
-                    )
-                  ],
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      twister.text,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ElevatedButton.icon(
-                          icon: const Icon(Icons.mic),
-                          label: Text(_isListening ? 'Stop' : 'Start'),
-                          onPressed: _isListening ? _stopChallenge : _startChallenge,
+          child:
+              _showIntro
+                  ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Listen and repeat each tongue twister clearly and quickly!',
+                        style: TextStyle(fontSize: 20),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () => setState(() => _showIntro = false),
+                        child: const Text('Start Activity'),
+                      ),
+                    ],
+                  )
+                  : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        twister.text,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(width: 12),
-                        ElevatedButton.icon(
-                          icon: const Icon(Icons.volume_up),
-                          label: const Text('Hear the tongue twister.'),
-                          onPressed: () => _speak(twister.text),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    if (_spokenText.isNotEmpty || _submitted)
-                      Column(
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('🔊 You said: $_spokenText', textAlign: TextAlign.center),
-                          const SizedBox(height: 10),
-                          Text('Your accuracy is ${_accuracy.toStringAsFixed(0)}%!'),
-                          Text('Your speed is ${_wps.toStringAsFixed(2)} words per second!'),
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.mic),
+                            label: Text(_isListening ? 'Stop' : 'Start'),
+                            onPressed:
+                                _isListening ? _stopChallenge : _startChallenge,
+                          ),
+                          const SizedBox(width: 12),
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.volume_up),
+                            label: const Text('Hear the tongue twister.'),
+                            onPressed: () => _speak(twister.text),
+                          ),
                         ],
                       ),
-                    if (_submitted)
-                      Column(
-                        children: [
-                          const SizedBox(height: 16),
-                          Text(
-                            _passed
-                                ? 'Great job! Want to try the next one?'
-                                : 'Oops! Try again to improve!',
-                            style: TextStyle(
-                              color: _passed ? Colors.green : Colors.red,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                      const SizedBox(height: 24),
+                      if (_spokenText.isNotEmpty || _submitted)
+                        Column(
+                          children: [
+                            Text(
+                              '🔊 You said: $_spokenText',
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (!_passed)
-                                ElevatedButton(
-                                  onPressed: _startChallenge,
-                                  child: const Text('🔁 Try Again'),
-                                ),
-                              const SizedBox(width: 10),
-                              ElevatedButton(
-                                onPressed: _next,
-                                child: const Text('➡️ Next'),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Your accuracy is ${_accuracy.toStringAsFixed(0)}%!',
+                            ),
+                            Text(
+                              'Your speed is ${_wps.toStringAsFixed(2)} words per second!',
+                            ),
+                          ],
+                        ),
+                      if (_submitted)
+                        Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            Text(
+                              _passed
+                                  ? 'Great job! Want to try the next one?'
+                                  : 'Oops! Try again to improve!',
+                              style: TextStyle(
+                                color: _passed ? Colors.green : Colors.red,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: 20),
-                    Text('Correct in a row: $_correctInARow'),
-                  ],
-                ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (!_passed)
+                                  ElevatedButton(
+                                    onPressed: _startChallenge,
+                                    child: const Text('🔁 Try Again'),
+                                  ),
+                                const SizedBox(width: 10),
+                                ElevatedButton(
+                                  onPressed: _next,
+                                  child: const Text('➡️ Next'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      const SizedBox(height: 20),
+                      Text('Correct in a row: $_correctInARow'),
+                    ],
+                  ),
         ),
       ),
     );

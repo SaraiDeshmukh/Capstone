@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 import 'cefr_data.dart';
 
 class PunctuationExpressionPage extends StatefulWidget {
   const PunctuationExpressionPage({super.key});
 
   @override
-  State<PunctuationExpressionPage> createState() => _PunctuationExpressionPageState();
+  State<PunctuationExpressionPage> createState() =>
+      _PunctuationExpressionPageState();
 }
 
-class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> with SingleTickerProviderStateMixin {
+class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
+    with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   String _currentLevel = UserSession.cefrLevel;
 
@@ -27,7 +29,20 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
   bool _submitted = false;
   bool _isCorrect = false;
 
-  final List<String> punctuationPad = ['.', ',', '?', '!', ':', ';', '"', "'", '(', ')', '-', '—'];
+  final List<String> punctuationPad = [
+    '.',
+    ',',
+    '?',
+    '!',
+    ':',
+    ';',
+    '"',
+    "'",
+    '(',
+    ')',
+    '-',
+    '—',
+  ];
 
   late AnimationController _iconController;
 
@@ -35,7 +50,10 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
   void initState() {
     super.initState();
     _loadQuestions();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -45,7 +63,9 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
   }
 
   void _loadQuestions() {
-    final pool = punctuationItems.where((q) => q.level == _currentLevel).toList()..shuffle();
+    final pool =
+        punctuationItems.where((q) => q.level == _currentLevel).toList()
+          ..shuffle();
     _questions = pool.take(10).toList();
     _currentIndex = 0;
     _prepareControllers();
@@ -82,45 +102,59 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
 
       showDialog(
         context: context,
-        builder: (context) => Scaffold(
-          backgroundColor: const Color(0xFFA0E7E5),
-          appBar: AppBar(
-            title: Text("Level Up! ($_currentLevel)", style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
-            backgroundColor: const Color(0xFFC77DFF),
-          ),
-          body: Center(
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              margin: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.pink.shade100,
-                borderRadius: BorderRadius.circular(12),
+        builder:
+            (context) => Scaffold(
+              backgroundColor: const Color(0xFFA0E7E5),
+              appBar: AppBar(
+                title: Text(
+                  "Level Up! ($_currentLevel)",
+                  style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: const Color(0xFFC77DFF),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text("🎉 Great job!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  Text("You've advanced to level $newLevel.", style: const TextStyle(fontSize: 18)),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text("Continue"),
+              body: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  margin: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.pink.shade100,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        "🎉 Great job!",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        "You've advanced to level $newLevel.",
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text("Continue"),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
       );
     }
   }
 
   void _speak(String rawSentence) async {
-    String cleaned = rawSentence
-        .replaceAll(RegExp(r'__+|\|'), '…')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    String cleaned =
+        rawSentence
+            .replaceAll(RegExp(r'__+|\|'), '…')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
 
     double pitch = 1.0;
     double rate = 0.48;
@@ -148,11 +182,17 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text("Punctuation & Expression ($_currentLevel)", style: GoogleFonts.leagueSpartan()),
+          title: Text(
+            "Punctuation & Expression ($_currentLevel)",
+            style: GoogleFonts.leagueSpartan(),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: const Center(
-          child: Text("You've completed this level! 🎉", style: TextStyle(fontSize: 18)),
+          child: Text(
+            "You've completed this level! 🎉",
+            style: TextStyle(fontSize: 18),
+          ),
         ),
       );
     }
@@ -161,7 +201,10 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text("Punctuation & Expression ($_currentLevel)", style: GoogleFonts.leagueSpartan()),
+          title: Text(
+            "Punctuation & Expression ($_currentLevel)",
+            style: GoogleFonts.leagueSpartan(),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
@@ -203,7 +246,10 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Punctuation & Expression ($_currentLevel)', style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Punctuation & Expression ($_currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
       ),
       body: Center(
@@ -218,13 +264,19 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('Fill in the missing punctuation:', style: TextStyle(fontSize: 18)),
+                const Text(
+                  'Fill in the missing punctuation:',
+                  style: TextStyle(fontSize: 18),
+                ),
                 const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,
                   children: List.generate(blankCount * 2 + 1, (i) {
                     if (i.isEven) {
-                      return Text(sentenceParts[i ~/ 2], style: const TextStyle(fontSize: 20));
+                      return Text(
+                        sentenceParts[i ~/ 2],
+                        style: const TextStyle(fontSize: 20),
+                      );
                     } else {
                       final idx = i ~/ 2;
                       return Padding(
@@ -232,6 +284,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                         child: SizedBox(
                           width: 50,
                           child: TextField(
+                            readOnly: true,
                             controller: _controllers[idx],
                             focusNode: _focusNodes[idx],
                             maxLength: 1,
@@ -241,11 +294,13 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                               counterText: '',
                               border: const OutlineInputBorder(),
                               filled: _submitted,
-                              fillColor: !_submitted
-                                  ? Colors.white
-                                  : (_controllers[idx].text == current.correctPunctuation[idx]
-                                      ? Colors.green.shade100
-                                      : Colors.red.shade100),
+                              fillColor:
+                                  !_submitted
+                                      ? Colors.white
+                                      : (_controllers[idx].text ==
+                                              current.correctPunctuation[idx]
+                                          ? Colors.green.shade100
+                                          : Colors.red.shade100),
                             ),
                           ),
                         ),
@@ -259,28 +314,34 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                   spacing: 10,
                   runSpacing: 10,
                   alignment: WrapAlignment.center,
-                  children: punctuationPad.map((p) {
-                    return OutlinedButton(
-                      onPressed: () {
-                        if (_activeBlankIndex != null) {
-                          setState(() {
-                            _controllers[_activeBlankIndex!].text = p;
-                          });
-                        }
-                      },
-                      child: Text(p, style: const TextStyle(fontSize: 20)),
-                    );
-                  }).toList(),
+                  children:
+                      punctuationPad.map((p) {
+                        return OutlinedButton(
+                          onPressed: () {
+                            if (_activeBlankIndex != null) {
+                              setState(() {
+                                _controllers[_activeBlankIndex!].text = p;
+                              });
+                            }
+                          },
+                          child: Text(p, style: const TextStyle(fontSize: 20)),
+                        );
+                      }).toList(),
                 ),
                 const SizedBox(height: 24),
                 if (!_submitted)
                   ElevatedButton(
                     onPressed: () {
-                      final entered = _controllers.map((c) => c.text.trim()).toList();
+                      final entered =
+                          _controllers.map((c) => c.text.trim()).toList();
                       final expected = current.correctPunctuation;
 
-                      final correct = entered.length == expected.length &&
-                          List.generate(expected.length, (i) => entered[i] == expected[i]).every((v) => v);
+                      final correct =
+                          entered.length == expected.length &&
+                          List.generate(
+                            expected.length,
+                            (i) => entered[i] == expected[i],
+                          ).every((v) => v);
 
                       setState(() {
                         _submitted = true;
@@ -306,8 +367,13 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _isCorrect ? 'Great job! You got it right!' : 'Try again! You can do it!',
-                    style: TextStyle(fontSize: 18, color: _isCorrect ? Colors.green : Colors.red),
+                    _isCorrect
+                        ? 'Great job! You got it right!'
+                        : 'Try again! You can do it!',
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: _isCorrect ? Colors.green : Colors.red,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -354,7 +420,10 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                   child: const Text('Hear the sentence'),
                 ),
                 const SizedBox(height: 20),
-                Text('Correct in a row: ${UserSession.correctInARow}', style: const TextStyle(fontSize: 16)),
+                Text(
+                  'Correct in a row: ${UserSession.correctInARow}',
+                  style: const TextStyle(fontSize: 16),
+                ),
               ],
             ),
           ),

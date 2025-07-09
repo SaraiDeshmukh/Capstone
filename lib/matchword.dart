@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 import 'cefr_data.dart';
 
 class MatchTheWordPage extends StatefulWidget {
@@ -10,7 +10,8 @@ class MatchTheWordPage extends StatefulWidget {
   State<MatchTheWordPage> createState() => _MatchTheWordPageState();
 }
 
-class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerProviderStateMixin {
+class _MatchTheWordPageState extends State<MatchTheWordPage>
+    with SingleTickerProviderStateMixin {
   final FlutterTts tts = FlutterTts();
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   late String currentLevel;
@@ -100,16 +101,17 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerPr
 
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text("🎉 Level Up!"),
-          content: Text("Great job! You've advanced to level $newLevel."),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text("Continue"),
+        builder:
+            (context) => AlertDialog(
+              title: const Text("🎉 Level Up!"),
+              content: Text("Great job! You've advanced to level $newLevel."),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text("Continue"),
+                ),
+              ],
             ),
-          ],
-        ),
       );
     }
   }
@@ -138,7 +140,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerPr
                 ElevatedButton(
                   onPressed: () => setState(() => showIntro = false),
                   child: const Text('Start'),
-                )
+                ),
               ],
             ),
           ),
@@ -178,13 +180,15 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerPr
               const SizedBox(height: 16),
 
               if (!showFeedback)
-                ...shuffled.map((opt) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: ElevatedButton(
-                        onPressed: () => _checkAnswer(opt),
-                        child: Text(opt, style: const TextStyle(fontSize: 18)),
-                      ),
-                    )),
+                ...shuffled.map(
+                  (opt) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: ElevatedButton(
+                      onPressed: () => _checkAnswer(opt),
+                      child: Text(opt, style: const TextStyle(fontSize: 18)),
+                    ),
+                  ),
+                ),
               if (showFeedback) ...[
                 AnimatedBuilder(
                   animation: _starController,
@@ -211,9 +215,10 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerPr
                   children: [
                     if (!correct)
                       ElevatedButton(
-                        onPressed: () => setState(() {
-                          showFeedback = false;
-                        }),
+                        onPressed:
+                            () => setState(() {
+                              showFeedback = false;
+                            }),
                         child: const Text('Retry'),
                       ),
                     if (!correct) const SizedBox(width: 12),
@@ -237,5 +242,3 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> with SingleTickerPr
     );
   }
 }
-
-

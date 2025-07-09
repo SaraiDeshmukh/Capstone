@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 import 'cefr_data.dart';
-import 'user_session.dart';
+import 'core/local/user_session.dart';
 
 class FixTheSentencePage extends StatefulWidget {
   const FixTheSentencePage({super.key});
@@ -32,7 +32,10 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   void initState() {
     super.initState();
     _loadQuestionsForLevel(_currentLevel);
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -42,7 +45,8 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   }
 
   void _loadQuestionsForLevel(String level) {
-    final pool = fixSentenceQuestions.where((q) => q.level == level).toList()..shuffle();
+    final pool =
+        fixSentenceQuestions.where((q) => q.level == level).toList()..shuffle();
     setState(() {
       _questions = pool.take(10).toList();
       _currentIndex = 0;
@@ -59,7 +63,9 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
 
   void _checkAnswer() {
     final correctWords = _questions[_currentIndex].correct.split(' ');
-    final userWords = List<String>.from(_questions[_currentIndex].incorrect.split(' '));
+    final userWords = List<String>.from(
+      _questions[_currentIndex].incorrect.split(' '),
+    );
     if (_selectedWordIndex != null && _editedWord.isNotEmpty) {
       userWords[_selectedWordIndex!] = _editedWord;
     }
@@ -166,9 +172,15 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                "Awesome work!",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
-              Text("You've advanced to level $_currentLevel!", style: const TextStyle(fontSize: 18)),
+              Text(
+                "You've advanced to level $_currentLevel!",
+                style: const TextStyle(fontSize: 18),
+              ),
               const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: _levelUp,
@@ -196,18 +208,24 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                 spacing: 8,
                 children: List.generate(userWords.length, (index) {
                   return GestureDetector(
-                    onTap: _hasSubmitted
-                        ? null
-                        : () => setState(() {
+                    onTap:
+                        _hasSubmitted
+                            ? null
+                            : () => setState(() {
                               _selectedWordIndex = index;
                               _editedWord = userWords[index];
                             }),
                     child: Chip(
                       label: Text(
-                        index == _selectedWordIndex ? _editedWord : userWords[index],
+                        index == _selectedWordIndex
+                            ? _editedWord
+                            : userWords[index],
                         style: const TextStyle(fontSize: 18),
                       ),
-                      backgroundColor: index == _selectedWordIndex ? Colors.amber : Colors.grey[200],
+                      backgroundColor:
+                          index == _selectedWordIndex
+                              ? Colors.amber
+                              : Colors.grey[200],
                     ),
                   );
                 }),
@@ -217,7 +235,9 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                 TextField(
                   onChanged: (val) => setState(() => _editedWord = val),
                   controller: TextEditingController(text: _editedWord),
-                  decoration: const InputDecoration(labelText: 'Edit selected word'),
+                  decoration: const InputDecoration(
+                    labelText: 'Edit selected word',
+                  ),
                 ),
               const SizedBox(height: 20),
               if (_feedback.isNotEmpty)
@@ -271,7 +291,10 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                 ),
               const SizedBox(height: 24),
               Text('Score: $_score / 10', style: const TextStyle(fontSize: 16)),
-              Text('Streak: $_correctInARow', style: const TextStyle(fontSize: 16)),
+              Text(
+                'Streak: $_correctInARow',
+                style: const TextStyle(fontSize: 16),
+              ),
             ],
           ),
         ),
@@ -279,6 +302,3 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
     );
   }
 }
-
-
-
