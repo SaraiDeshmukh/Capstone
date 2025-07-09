@@ -17,6 +17,8 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
 
   List<PunctuationItem> _questions = [];
   int _currentIndex = 0;
+  int _totalCorrect = 0;
+
 
   FlutterTts flutterTts = FlutterTts();
   List<TextEditingController> _controllers = [];
@@ -118,7 +120,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
 
   void _speak(String rawSentence) async {
     String cleaned = rawSentence
-        .replaceAll(RegExp(r'__+|\|'), '…')
+        .replaceAll(RegExp(r'__+|\|'), '') // remove blank markers
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
@@ -133,9 +135,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
       rate = 0.51;
     }
 
-    cleaned = cleaned.replaceAll('…', ' ...');
-
-    await flutterTts.setLanguage('en-US');
+    await flutterTts.setLanguage('en-IN');
     await flutterTts.setPitch(pitch);
     await flutterTts.setSpeechRate(rate);
     await flutterTts.setVolume(1.0);
@@ -148,7 +148,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text("Punctuation & Expression ($_currentLevel)", style: GoogleFonts.leagueSpartan()),
+          title: Text("Punctuation & Expression ($_currentLevel)", style: GoogleFonts.leagueSpartan(fontSize: 22, fontWeight: FontWeight.bold)),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: const Center(
@@ -222,6 +222,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                 const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: List.generate(blankCount * 2 + 1, (i) {
                     if (i.isEven) {
                       return Text(sentenceParts[i ~/ 2], style: const TextStyle(fontSize: 20));
@@ -229,24 +230,26 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                       final idx = i ~/ 2;
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: SizedBox(
-                          width: 50,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: !_submitted
+                                ? Colors.white
+                                : (_controllers[idx].text == current.correctPunctuation[idx]
+                                    ? Colors.green.shade100
+                                    : Colors.red.shade100),
+                            border: Border.all(color: Colors.black),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                           child: TextField(
                             controller: _controllers[idx],
                             focusNode: _focusNodes[idx],
                             maxLength: 1,
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontSize: 20),
-                            decoration: InputDecoration(
-                              counterText: '',
-                              border: const OutlineInputBorder(),
-                              filled: _submitted,
-                              fillColor: !_submitted
-                                  ? Colors.white
-                                  : (_controllers[idx].text == current.correctPunctuation[idx]
-                                      ? Colors.green.shade100
-                                      : Colors.red.shade100),
-                            ),
+                            decoration: const InputDecoration(counterText: '', border: InputBorder.none),
                           ),
                         ),
                       );
@@ -255,22 +258,31 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                 ),
                 const SizedBox(height: 20),
                 const Text('Punctuation pad:', style: TextStyle(fontSize: 16)),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.center,
-                  children: punctuationPad.map((p) {
-                    return OutlinedButton(
-                      onPressed: () {
-                        if (_activeBlankIndex != null) {
-                          setState(() {
-                            _controllers[_activeBlankIndex!].text = p;
-                          });
-                        }
-                      },
-                      child: Text(p, style: const TextStyle(fontSize: 20)),
-                    );
-                  }).toList(),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: punctuationPad.map((p) {
+                      return OutlinedButton(
+                        onPressed: () {
+                          if (_activeBlankIndex != null) {
+                            setState(() {
+                              _controllers[_activeBlankIndex!].text = p;
+                            });
+                          }
+                        },
+                        child: Text(p, style: const TextStyle(fontSize: 20)),
+                      );
+                    }).toList(),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (!_submitted)
@@ -283,10 +295,12 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                           List.generate(expected.length, (i) => entered[i] == expected[i]).every((v) => v);
 
                       setState(() {
-                        _submitted = true;
-                        _isCorrect = correct;
-                        _iconController.forward(from: 0);
-                      });
+  _submitted = true;
+  _isCorrect = correct;
+  if (correct) _totalCorrect++;
+  _iconController.forward(from: 0);
+});
+
                     },
                     child: const Text("Submit"),
                   )
@@ -354,7 +368,11 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                   child: const Text('Hear the sentence'),
                 ),
                 const SizedBox(height: 20),
-                Text('Correct in a row: ${UserSession.correctInARow}', style: const TextStyle(fontSize: 16)),
+                Text(
+  'Correct in a row: ${UserSession.correctInARow} |   Correct: $_totalCorrect / ${_currentIndex + 1}',
+  style: const TextStyle(fontSize: 16),
+  textAlign: TextAlign.center,
+),
               ],
             ),
           ),
