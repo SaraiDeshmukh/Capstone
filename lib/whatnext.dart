@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'cefr_data.dart';
-import 'user_session.dart';
+import 'data/model/cefr_data.dart';
+import 'core/local/user_session.dart';
 
 class WhatHappensNextPage extends StatefulWidget {
   const WhatHappensNextPage({super.key});
@@ -10,7 +10,8 @@ class WhatHappensNextPage extends StatefulWidget {
   State<WhatHappensNextPage> createState() => _WhatHappensNextPageState();
 }
 
-class _WhatHappensNextPageState extends State<WhatHappensNextPage> with SingleTickerProviderStateMixin {
+class _WhatHappensNextPageState extends State<WhatHappensNextPage>
+    with SingleTickerProviderStateMixin {
   final FlutterTts _tts = FlutterTts();
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -31,7 +32,10 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage> with SingleTi
   void initState() {
     super.initState();
     _loadLevel();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -41,10 +45,9 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage> with SingleTi
   }
 
   void _loadLevel() {
-    final levelQuestions = whatHappensNextQuestions
-        .where((q) => q.level == _currentLevel)
-        .toList()
-      ..shuffle();
+    final levelQuestions =
+        whatHappensNextQuestions.where((q) => q.level == _currentLevel).toList()
+          ..shuffle();
     setState(() {
       _questions = levelQuestions.take(10).toList();
       _index = 0;
@@ -152,97 +155,113 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage> with SingleTi
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
-        child: _showIntro
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      "Listen to the story snippet and guess what happens next!",
-                      style: TextStyle(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() => _showIntro = false);
-                        _speak(question.snippet);
-                      },
-                      child: const Text("Start"),
-                    ),
-                  ],
-                ),
-              )
-            : Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text("Story:", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text(question.snippet, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => _speak(question.snippet),
-                      icon: const Icon(Icons.volume_up),
-                      label: const Text("Listen Again"),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text("What happens next?", textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    ...question.options.map((opt) => Padding(
+        child:
+            _showIntro
+                ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Listen to the story snippet and guess what happens next!",
+                        style: TextStyle(fontSize: 20),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () {
+                          setState(() => _showIntro = false);
+                          _speak(question.snippet);
+                        },
+                        child: const Text("Start"),
+                      ),
+                    ],
+                  ),
+                )
+                : Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Story:",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(question.snippet, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        onPressed: () => _speak(question.snippet),
+                        icon: const Icon(Icons.volume_up),
+                        label: const Text("Listen Again"),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        "What happens next?",
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      ...question.options.map(
+                        (opt) => Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: ElevatedButton(
-                            onPressed: _hasAnswered ? null : () => _checkAnswer(opt),
+                            onPressed:
+                                _hasAnswered ? null : () => _checkAnswer(opt),
                             child: Text(opt),
                           ),
-                        )),
-                    const SizedBox(height: 16),
-                    if (_feedback.isNotEmpty)
-                      Column(
-                        children: [
-                          AnimatedBuilder(
-                            animation: _iconController,
-                            builder: (context, child) {
-                              return Transform.scale(
-                                scale: 1.0 + (_iconController.value * 0.5),
-                                child: Icon(
-                                  _wasCorrect ? Icons.star : Icons.cancel,
-                                  color: _wasCorrect ? Colors.yellow : Colors.red,
-                                  size: 48,
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _feedback,
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: _wasCorrect ? Colors.green : Colors.red,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    if (_hasAnswered)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16.0),
-                        child: ElevatedButton(
-                          onPressed: _next,
-                          child: Text(_index < _questions.length - 1 ? "Next" : "Restart"),
                         ),
                       ),
-                    const SizedBox(height: 24),
-                    Text("Score: $_score / 10   |   Streak: $_correctInARow",
+                      const SizedBox(height: 16),
+                      if (_feedback.isNotEmpty)
+                        Column(
+                          children: [
+                            AnimatedBuilder(
+                              animation: _iconController,
+                              builder: (context, child) {
+                                return Transform.scale(
+                                  scale: 1.0 + (_iconController.value * 0.5),
+                                  child: Icon(
+                                    _wasCorrect ? Icons.star : Icons.cancel,
+                                    color:
+                                        _wasCorrect
+                                            ? Colors.yellow
+                                            : Colors.red,
+                                    size: 48,
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _feedback,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: _wasCorrect ? Colors.green : Colors.red,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      if (_hasAnswered)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16.0),
+                          child: ElevatedButton(
+                            onPressed: _next,
+                            child: Text(
+                              _index < _questions.length - 1
+                                  ? "Next"
+                                  : "Restart",
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                      Text(
+                        "Score: $_score / 10   |   Streak: $_correctInARow",
                         style: const TextStyle(fontSize: 16),
-                        textAlign: TextAlign.center),
-                  ],
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
       ),
     );
   }
 }
-
-
-

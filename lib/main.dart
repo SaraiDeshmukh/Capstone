@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:first_app/core/local/user_session.dart';
 import 'package:first_app/features/auth/provider/auth_provider.dart';
 import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,7 @@ import 'features/auth/pages/signinpage.dart';
 import 'features/auth/pages/signup.dart';
 import 'features/assessment/pages/assessmentpage.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'activitiespage.dart';
+import 'features/activity/pages/activitiespage.dart';
 import 'features/dashboard/pages/dashboard.dart';
 import 'wordoftheday.dart';
 
@@ -18,6 +19,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => FirebaseAuthProvider()),
+        ChangeNotifierProvider(create: (_) => UserSession()),
       ],
       child: const ReadFlowApp(),
     ),
@@ -57,8 +59,7 @@ class ReadFlowApp extends StatelessWidget {
         '/signup': (context) => const SignUpPage(),
         '/assessment': (context) => const UnifiedAssessmentStepper(),
         '/activities': (context) => const ActivitiesPage(),
-        '/dashboard':
-            (context) => const LearningDashboard(studentName: 'Sarai'),
+        '/dashboard': (context) => const LearningDashboard(),
         '/wordoftheday': (context) => const WordOfTheDayPage(),
       },
     );

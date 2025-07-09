@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
-import 'user_session.dart';
-import 'cefr_data.dart';
+import 'core/local/user_session.dart';
+import 'data/model/cefr_data.dart';
 
 class SynAntMatchPage extends StatefulWidget {
   const SynAntMatchPage({super.key});
@@ -10,7 +10,8 @@ class SynAntMatchPage extends StatefulWidget {
   State<SynAntMatchPage> createState() => _SynAntMatchPageState();
 }
 
-class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProviderStateMixin {
+class _SynAntMatchPageState extends State<SynAntMatchPage>
+    with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   String _currentLevel = UserSession.cefrLevel;
 
@@ -29,7 +30,10 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
   void initState() {
     super.initState();
     _loadQuestionsForLevel(_currentLevel);
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -39,7 +43,8 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
   }
 
   void _loadQuestionsForLevel(String level) {
-    final pool = synAntQuestions.where((q) => q.level == level).toList()..shuffle();
+    final pool =
+        synAntQuestions.where((q) => q.level == level).toList()..shuffle();
 
     setState(() {
       _questions = pool.take(10).toList();
@@ -118,13 +123,22 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Match the word to the correct synonym or antonym.',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const Text(
+                'Match the word to the correct synonym or antonym.',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
-              const Text('Remember: synonym means similar meaning while antonyms means opposite meaning.',
-                  style: TextStyle(fontSize: 16), textAlign: TextAlign.center),
+              const Text(
+                'Remember: synonym means similar meaning while antonyms means opposite meaning.',
+                style: TextStyle(fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
-              ElevatedButton(onPressed: () => setState(() => _showIntro = false), child: const Text("Start Game")),
+              ElevatedButton(
+                onPressed: () => setState(() => _showIntro = false),
+                child: const Text("Start Game"),
+              ),
             ],
           ),
         ),
@@ -142,11 +156,20 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                "Awesome work!",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
-              Text("You've advanced to level $_currentLevel!", style: const TextStyle(fontSize: 18)),
+              Text(
+                "You've advanced to level $_currentLevel!",
+                style: const TextStyle(fontSize: 18),
+              ),
               const SizedBox(height: 30),
-              ElevatedButton(onPressed: _levelUp, child: const Text("Continue")),
+              ElevatedButton(
+                onPressed: _levelUp,
+                child: const Text("Continue"),
+              ),
             ],
           ),
         ),
@@ -156,7 +179,8 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
     final question = _questions[_currentIndex];
     final shuffledOptions = [...question.options];
     if (!shuffledOptions.contains(question.answer)) {
-      shuffledOptions[Random().nextInt(shuffledOptions.length)] = question.answer;
+      shuffledOptions[Random().nextInt(shuffledOptions.length)] =
+          question.answer;
     }
     shuffledOptions.shuffle();
 
@@ -172,20 +196,34 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('Pick the ${question.type}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+              Text(
+                'Pick the ${question.type}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
-              Text('Word: ${question.word}',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              Text(
+                'Word: ${question.word}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 20),
               if (!_hasAnswered)
-                ...shuffledOptions.map((opt) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: ElevatedButton(
-                        onPressed: () => _checkAnswer(opt, question.answer),
-                        child: Text(opt),
-                      ),
-                    )),
+                ...shuffledOptions.map(
+                  (opt) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: ElevatedButton(
+                      onPressed: () => _checkAnswer(opt, question.answer),
+                      child: Text(opt),
+                    ),
+                  ),
+                ),
               if (_hasAnswered) ...[
                 AnimatedBuilder(
                   animation: _iconController,
@@ -215,14 +253,23 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (!_wasCorrect)
-                      ElevatedButton(onPressed: _retryQuestion, child: const Text('Retry')),
+                      ElevatedButton(
+                        onPressed: _retryQuestion,
+                        child: const Text('Retry'),
+                      ),
                     const SizedBox(width: 16),
-                    ElevatedButton(onPressed: _nextQuestion, child: const Text('Next')),
+                    ElevatedButton(
+                      onPressed: _nextQuestion,
+                      child: const Text('Next'),
+                    ),
                   ],
                 ),
               ],
               const SizedBox(height: 24),
-              Text('Score: $_score/5 | Streak: $_correctInARow', style: const TextStyle(fontSize: 16)),
+              Text(
+                'Score: $_score/5 | Streak: $_correctInARow',
+                style: const TextStyle(fontSize: 16),
+              ),
             ],
           ),
         ),
@@ -230,9 +277,3 @@ class _SynAntMatchPageState extends State<SynAntMatchPage> with SingleTickerProv
     );
   }
 }
-
-
-
-
-
-

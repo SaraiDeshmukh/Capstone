@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'cefr_data.dart';
-import 'user_session.dart';
+import 'data/model/cefr_data.dart';
+import 'core/local/user_session.dart';
 
 class WordJumbleExpandedPage extends StatefulWidget {
   const WordJumbleExpandedPage({super.key});
@@ -31,7 +31,10 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   @override
   void initState() {
     super.initState();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
     loadNewTask();
   }
 
@@ -62,7 +65,8 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   }
 
   void loadNewTask() {
-    final available = jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
+    final available =
+        jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
     final task = available.first;
 
     setState(() {
@@ -168,9 +172,15 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                "Awesome work!",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
-              Text("You've advanced to level $currentLevel!", style: const TextStyle(fontSize: 18)),
+              Text(
+                "You've advanced to level $currentLevel!",
+                style: const TextStyle(fontSize: 18),
+              ),
               const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: upgradeLevel,
@@ -199,20 +209,21 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
               spacing: 8,
               runSpacing: 8,
               alignment: WrapAlignment.center,
-              children: currentWords.map((word) {
-                return Draggable<String>(
-                  data: word,
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: Chip(label: Text(word)),
-                  ),
-                  childWhenDragging: Opacity(
-                    opacity: 0.3,
-                    child: Chip(label: Text(word)),
-                  ),
-                  child: Chip(label: Text(word)),
-                );
-              }).toList(),
+              children:
+                  currentWords.map((word) {
+                    return Draggable<String>(
+                      data: word,
+                      feedback: Material(
+                        color: Colors.transparent,
+                        child: Chip(label: Text(word)),
+                      ),
+                      childWhenDragging: Opacity(
+                        opacity: 0.3,
+                        child: Chip(label: Text(word)),
+                      ),
+                      child: Chip(label: Text(word)),
+                    );
+                  }).toList(),
             ),
             const SizedBox(height: 24),
             Wrap(
@@ -222,20 +233,26 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
               children: List.generate(
                 originalOrder.length,
                 (index) => DragTarget<String>(
-                  builder: (context, candidateData, rejectedData) => Container(
-                    width: 90,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(index < selectedWords.length ? selectedWords[index] : '____'),
-                  ),
+                  builder:
+                      (context, candidateData, rejectedData) => Container(
+                        width: 90,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          index < selectedWords.length
+                              ? selectedWords[index]
+                              : '____',
+                        ),
+                      ),
                   onAcceptWithDetails: (data) {
                     if (selectedWords.length < originalOrder.length) {
-                     onAcceptWithDetails: (details) => setState(() => selectedWords.add(details.data));
-
+                      onAcceptWithDetails:
+                      (details) =>
+                          setState(() => selectedWords.add(details.data));
                     }
                   },
                 ),
@@ -274,9 +291,15 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (!_hasSubmitted)
-                  ElevatedButton(onPressed: checkAnswer, child: const Text('Submit'))
+                  ElevatedButton(
+                    onPressed: checkAnswer,
+                    child: const Text('Submit'),
+                  )
                 else
-                  ElevatedButton(onPressed: loadNewTask, child: const Text('Next')),
+                  ElevatedButton(
+                    onPressed: loadNewTask,
+                    child: const Text('Next'),
+                  ),
                 const SizedBox(width: 16),
                 if (!isCorrect && feedback.isNotEmpty)
                   ElevatedButton(onPressed: retry, child: const Text('Retry')),
@@ -291,4 +314,3 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
     );
   }
 }
-

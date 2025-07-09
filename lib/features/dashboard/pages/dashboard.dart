@@ -1,14 +1,16 @@
+import 'package:first_app/core/local/user_session.dart';
+import 'package:first_app/features/assessment/pages/assessmentpage.dart';
 import 'package:flutter/material.dart';
-import '../../../activitiespage.dart';
+import 'package:provider/provider.dart';
+import '../../activity/pages/activitiespage.dart';
 import '../../../progressreport.dart';
 
 class LearningDashboard extends StatelessWidget {
-  final String studentName;
-
-  const LearningDashboard({super.key, required this.studentName});
+  const LearningDashboard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    context.read<UserSession>().init();
     return Scaffold(
       appBar: AppBar(
         title: const Text("Learning Dashboard"),
@@ -20,7 +22,7 @@ class LearningDashboard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Hi, $studentName! 👋',
+              'Hi, ${context.watch<UserSession>().name}! 👋',
               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
@@ -49,8 +51,7 @@ class LearningDashboard extends StatelessWidget {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder:
-                          (context) => ProgressReportPage(),
+                      builder: (context) => ProgressReportPage(),
                     ),
                   ),
             ),
@@ -58,13 +59,13 @@ class LearningDashboard extends StatelessWidget {
               context,
               title: '📝 Retake CEFR Assessment',
               subtitle: 'Check your current reading level',
-             onTap: () => Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (context) => ProgressReportPage(),
-  ),
-),
-
+              onTap:
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => UnifiedAssessmentStepper(),
+                    ),
+                  ),
             ),
           ],
         ),

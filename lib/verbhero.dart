@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cefr_data.dart';
-import 'user_session.dart';
+import 'data/model/cefr_data.dart';
+import 'core/local/user_session.dart';
 
 class VerbHeroPage extends StatefulWidget {
   const VerbHeroPage({super.key});
@@ -9,7 +9,8 @@ class VerbHeroPage extends StatefulWidget {
   State<VerbHeroPage> createState() => _VerbHeroPageState();
 }
 
-class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderStateMixin {
+class _VerbHeroPageState extends State<VerbHeroPage>
+    with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   String _currentLevel = UserSession.cefrLevel;
 
@@ -29,7 +30,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _loadQuestions();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -39,7 +43,9 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
   }
 
   void _loadQuestions() {
-    final pool = verbHeroQuestions.where((q) => q.level == _currentLevel).toList()..shuffle();
+    final pool =
+        verbHeroQuestions.where((q) => q.level == _currentLevel).toList()
+          ..shuffle();
     _questions = pool.take(10).toList();
     _currentIndex = 0;
     _score = 0;
@@ -117,9 +123,15 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                "Awesome work!",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
-              Text("You've advanced to level $_currentLevel!", style: const TextStyle(fontSize: 18)),
+              Text(
+                "You've advanced to level $_currentLevel!",
+                style: const TextStyle(fontSize: 18),
+              ),
               const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: _levelUp,
@@ -190,13 +202,15 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
               ),
               const SizedBox(height: 20),
               if (!_hasAnswered)
-                ...options.map((opt) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: ElevatedButton(
-                        onPressed: () => _checkAnswer(opt, question.answer),
-                        child: Text(opt),
-                      ),
-                    )),
+                ...options.map(
+                  (opt) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: ElevatedButton(
+                      onPressed: () => _checkAnswer(opt, question.answer),
+                      child: Text(opt),
+                    ),
+                  ),
+                ),
               if (_hasAnswered)
                 Column(
                   children: [
@@ -242,8 +256,13 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
                   ],
                 ),
               const SizedBox(height: 30),
-              Text('Score: $_score/10  |  Streak: $_correctInARow',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(
+                'Score: $_score/10  |  Streak: $_correctInARow',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ),
@@ -251,4 +270,3 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
     );
   }
 }
-

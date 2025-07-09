@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'user_session.dart';
-import 'cefr_data.dart';
+import 'core/local/user_session.dart';
+import 'data/model/cefr_data.dart';
 
 class PunctuationExpressionPage extends StatefulWidget {
   const PunctuationExpressionPage({super.key});

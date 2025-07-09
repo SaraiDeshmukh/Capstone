@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math';
 import 'dart:math' as math;
-import 'user_session.dart';
-import 'cefr_data.dart';
+import 'core/local/user_session.dart';
+import 'data/model/cefr_data.dart';
 
 class FlashcardExplorer extends StatefulWidget {
   const FlashcardExplorer({super.key});
@@ -12,7 +12,8 @@ class FlashcardExplorer extends StatefulWidget {
   State<FlashcardExplorer> createState() => _FlashcardExplorerState();
 }
 
-class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTickerProviderStateMixin {
+class _FlashcardExplorerState extends State<FlashcardExplorer>
+    with SingleTickerProviderStateMixin {
   int currentIndex = 0;
   String currentLevel = UserSession.cefrLevel;
 
@@ -37,13 +38,17 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _flipController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _flipController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
     _animation = Tween<double>(begin: 0, end: 1).animate(_flipController);
     _loadFlashcards();
   }
 
   void _loadFlashcards() {
-    currentCards = flashcards.where((f) => f.level == currentLevel).toList()..shuffle();
+    currentCards =
+        flashcards.where((f) => f.level == currentLevel).toList()..shuffle();
     currentIndex = 0;
     inQuizMode = false;
     correctAnswers = 0;
@@ -83,21 +88,22 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
     final allOptions = flashcards.map((f) => f.definition).toSet().toList();
     final random = Random();
 
-    quizQuestions = currentCards.map((card) {
-      final options = <String>{card.definition};
-      while (options.length < 4) {
-        final candidate = allOptions[random.nextInt(allOptions.length)];
-        options.add(candidate);
-      }
+    quizQuestions =
+        currentCards.map((card) {
+          final options = <String>{card.definition};
+          while (options.length < 4) {
+            final candidate = allOptions[random.nextInt(allOptions.length)];
+            options.add(candidate);
+          }
 
-      final shuffledOptions = options.toList()..shuffle();
+          final shuffledOptions = options.toList()..shuffle();
 
-      return {
-        'word': card.word,
-        'correct': card.definition,
-        'options': shuffledOptions,
-      };
-    }).toList();
+          return {
+            'word': card.word,
+            'correct': card.definition,
+            'options': shuffledOptions,
+          };
+        }).toList();
 
     quizQuestions.shuffle();
     quizIndex = 0;
@@ -178,8 +184,11 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Learn new words through flashcards and quiz yourself! Tap the flashcards to see the meaning and usage of the word.',
-                  style: TextStyle(fontSize: 18), textAlign: TextAlign.center),
+              const Text(
+                'Learn new words through flashcards and quiz yourself! Tap the flashcards to see the meaning and usage of the word.',
+                style: TextStyle(fontSize: 18),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () => setState(() => showIntro = false),
@@ -202,11 +211,20 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Fantastic!', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                'Fantastic!',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
-              Text("You've unlocked level $currentLevel!", style: const TextStyle(fontSize: 18)),
+              Text(
+                "You've unlocked level $currentLevel!",
+                style: const TextStyle(fontSize: 18),
+              ),
               const SizedBox(height: 30),
-              ElevatedButton(onPressed: _levelUp, child: const Text('Continue')),
+              ElevatedButton(
+                onPressed: _levelUp,
+                child: const Text('Continue'),
+              ),
             ],
           ),
         ),
@@ -249,52 +267,68 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
                 final isBackVisible = _flipController.value >= 0.5;
                 return Transform(
                   alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.001)
-                    ..rotateY(math.pi * _flipController.value),
+                  transform:
+                      Matrix4.identity()
+                        ..setEntry(3, 2, 0.001)
+                        ..rotateY(math.pi * _flipController.value),
                   child: Container(
                     width: 300,
                     height: 180,
                     decoration: BoxDecoration(
                       color: Colors.amber[100],
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
+                      boxShadow: [
+                        BoxShadow(color: Colors.black26, blurRadius: 8),
+                      ],
                     ),
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
-                        child: isBackVisible
-    ? Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.rotationY(math.pi),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(card.definition, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(
-              'Example: ${card.example}',
-              style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      )
-    : Text(
-        card.word,
-        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-        textAlign: TextAlign.center,
-      ),
-
+                        child:
+                            isBackVisible
+                                ? Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.rotationY(math.pi),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        card.definition,
+                                        style: const TextStyle(fontSize: 18),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Example: ${card.example}',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                                : Text(
+                                  card.word,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                      ),
                     ),
                   ),
-                ));
+                );
               },
             ),
           ),
           const SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed: () => _speak("${card.word}. ${card.definition}. ${card.example}"),
+            onPressed:
+                () =>
+                    _speak("${card.word}. ${card.definition}. ${card.example}"),
             icon: const Icon(Icons.volume_up),
             label: const Text("Speak"),
           ),
@@ -302,7 +336,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ElevatedButton(onPressed: _previousCard, child: const Text('Previous')),
+              ElevatedButton(
+                onPressed: _previousCard,
+                child: const Text('Previous'),
+              ),
               const SizedBox(width: 16),
               ElevatedButton(onPressed: _nextCard, child: const Text('Next')),
             ],
@@ -320,17 +357,22 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('What is the meaning of "${question['word']}"?',
-              style: const TextStyle(fontSize: 20), textAlign: TextAlign.center),
+          Text(
+            'What is the meaning of "${question['word']}"?',
+            style: const TextStyle(fontSize: 20),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 20),
           if (!showFeedback)
-            ...question['options'].map<Widget>((opt) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: ElevatedButton(
-                    onPressed: () => _answerQuiz(opt),
-                    child: Text(opt),
-                  ),
-                )),
+            ...question['options'].map<Widget>(
+              (opt) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: ElevatedButton(
+                  onPressed: () => _answerQuiz(opt),
+                  child: Text(opt),
+                ),
+              ),
+            ),
           if (showFeedback) ...[
             Icon(
               lastAnswerCorrect ? Icons.star : Icons.cancel,
@@ -351,26 +393,25 @@ class _FlashcardExplorerState extends State<FlashcardExplorer> with SingleTicker
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ElevatedButton(onPressed: _retryQuiz, child: const Text('Retry')),
+                  ElevatedButton(
+                    onPressed: _retryQuiz,
+                    child: const Text('Retry'),
+                  ),
                   const SizedBox(width: 10),
-                  ElevatedButton(onPressed: _nextQuizQuestion, child: const Text('Next')),
+                  ElevatedButton(
+                    onPressed: _nextQuizQuestion,
+                    child: const Text('Next'),
+                  ),
                 ],
               ),
           ],
           const SizedBox(height: 20),
-          Text('Score: $correctAnswers/10 | Streak: $streak', style: const TextStyle(fontSize: 16)),
+          Text(
+            'Score: $correctAnswers/10 | Streak: $streak',
+            style: const TextStyle(fontSize: 16),
+          ),
         ],
       ),
     );
   }
 }
-
-
-
-
-
-
-
-
-
-

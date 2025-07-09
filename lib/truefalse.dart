@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cefr_data.dart';
-import 'user_session.dart';
+import 'data/model/cefr_data.dart';
+import 'core/local/user_session.dart';
 
 class TrueFalsePage extends StatefulWidget {
   const TrueFalsePage({super.key});
@@ -9,7 +9,8 @@ class TrueFalsePage extends StatefulWidget {
   State<TrueFalsePage> createState() => _TrueFalsePageState();
 }
 
-class _TrueFalsePageState extends State<TrueFalsePage> with SingleTickerProviderStateMixin {
+class _TrueFalsePageState extends State<TrueFalsePage>
+    with SingleTickerProviderStateMixin {
   late List<TrueFalseItem> questions;
   int currentIndex = 0;
   int _score = 0; // Track score separately
@@ -30,7 +31,10 @@ class _TrueFalsePageState extends State<TrueFalsePage> with SingleTickerProvider
   void initState() {
     super.initState();
     _loadQuestions();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -142,102 +146,129 @@ class _TrueFalsePageState extends State<TrueFalsePage> with SingleTickerProvider
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
-        child: showIntro
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      "Read the sentence, then decide if the statement is true or false!",
-                      style: TextStyle(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: () => setState(() => showIntro = false),
-                      child: const Text("Start Activity"),
-                    ),
-                  ],
-                ),
-              )
-            : Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Level: $level',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 20),
-
-                    if (!showStatement) ...[ 
-                      Text(current.sentence,
-                          style: const TextStyle(fontSize: 18), textAlign: TextAlign.center),
+        child:
+            showIntro
+                ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Read the sentence, then decide if the statement is true or false!",
+                        style: TextStyle(fontSize: 20),
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 20),
                       ElevatedButton(
-                        onPressed: () => setState(() => showStatement = true),
-                        child: const Text("Show Question"),
+                        onPressed: () => setState(() => showIntro = false),
+                        child: const Text("Start Activity"),
                       ),
                     ],
-
-                    if (showStatement) ...[
-                      Text('"${current.statement}"',
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                          textAlign: TextAlign.center),
+                  ),
+                )
+                : Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Level: $level',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 20),
-                      if (!hasAnswered)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            ElevatedButton(
-                                onPressed: () => _handleAnswer(true),
-                                child: const Text('True')),
-                            const SizedBox(width: 20),
-                            ElevatedButton(
-                                onPressed: () => _handleAnswer(false),
-                                child: const Text('False')),
-                          ],
+
+                      if (!showStatement) ...[
+                        Text(
+                          current.sentence,
+                          style: const TextStyle(fontSize: 18),
+                          textAlign: TextAlign.center,
                         ),
-                      const SizedBox(height: 16),
-                      if (feedback.isNotEmpty)
-                        Column(
-                          children: [
-                            AnimatedBuilder(
-                              animation: _iconController,
-                              builder: (context, child) {
-                                return Transform.scale(
-                                  scale: 1.0 + (_iconController.value * 0.5),
-                                  child: Icon(
-                                    wasCorrect ? Icons.star : Icons.cancel,
-                                    color: wasCorrect ? Colors.yellow : Colors.red,
-                                    size: 48,
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              feedback,
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: feedback.startsWith('Correct') ? Colors.green : Colors.red,
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (hasAnswered)
-                        const SizedBox(height: 16),
-                      if (hasAnswered)
+                        const SizedBox(height: 20),
                         ElevatedButton(
-                          onPressed: _nextQuestion,
-                          child: Text(currentIndex < questions.length - 1 ? 'Next' : 'Restart'),
+                          onPressed: () => setState(() => showStatement = true),
+                          child: const Text("Show Question"),
                         ),
-                    ],
-                    const SizedBox(height: 20),
-                    Text("Score: $_score / 10   |   Streak: $_correctInARow",
+                      ],
+
+                      if (showStatement) ...[
+                        Text(
+                          '"${current.statement}"',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        if (!hasAnswered)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              ElevatedButton(
+                                onPressed: () => _handleAnswer(true),
+                                child: const Text('True'),
+                              ),
+                              const SizedBox(width: 20),
+                              ElevatedButton(
+                                onPressed: () => _handleAnswer(false),
+                                child: const Text('False'),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 16),
+                        if (feedback.isNotEmpty)
+                          Column(
+                            children: [
+                              AnimatedBuilder(
+                                animation: _iconController,
+                                builder: (context, child) {
+                                  return Transform.scale(
+                                    scale: 1.0 + (_iconController.value * 0.5),
+                                    child: Icon(
+                                      wasCorrect ? Icons.star : Icons.cancel,
+                                      color:
+                                          wasCorrect
+                                              ? Colors.yellow
+                                              : Colors.red,
+                                      size: 48,
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                feedback,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color:
+                                      feedback.startsWith('Correct')
+                                          ? Colors.green
+                                          : Colors.red,
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (hasAnswered) const SizedBox(height: 16),
+                        if (hasAnswered)
+                          ElevatedButton(
+                            onPressed: _nextQuestion,
+                            child: Text(
+                              currentIndex < questions.length - 1
+                                  ? 'Next'
+                                  : 'Restart',
+                            ),
+                          ),
+                      ],
+                      const SizedBox(height: 20),
+                      Text(
+                        "Score: $_score / 10   |   Streak: $_correctInARow",
                         style: const TextStyle(fontSize: 16),
-                        textAlign: TextAlign.center),
-                  ],
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
       ),
     );
   }
