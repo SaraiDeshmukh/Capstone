@@ -3,7 +3,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math';
 import 'dart:math' as math;
 import 'core/local/user_session.dart';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 
 class FlashcardExplorer extends StatefulWidget {
   const FlashcardExplorer({super.key});

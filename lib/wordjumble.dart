@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 import 'core/local/user_session.dart';
 
 class WordJumbleExpandedPage extends StatefulWidget {

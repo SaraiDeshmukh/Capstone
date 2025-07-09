@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 
 class SpellingGamePage extends StatefulWidget {
   final String initialLevel;
@@ -10,7 +10,8 @@ class SpellingGamePage extends StatefulWidget {
   State<SpellingGamePage> createState() => _SpellingGamePageState();
 }
 
-class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerProviderStateMixin {
+class _SpellingGamePageState extends State<SpellingGamePage>
+    with SingleTickerProviderStateMixin {
   final Map<String, List<SpellingTask>> levelTasks = {};
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   late String currentLevel;
@@ -31,10 +32,14 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
     super.initState();
     currentLevel = widget.initialLevel;
     for (final level in levels) {
-      levelTasks[level] = spellingTasks.where((t) => t.level == level).toList()..shuffle();
+      levelTasks[level] =
+          spellingTasks.where((t) => t.level == level).toList()..shuffle();
     }
     _loadNextTask();
-    _starController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _starController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
   }
 
   @override
@@ -53,7 +58,8 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
   }
 
   void _submitAnswer() {
-    final isCorrect = userInput.trim().toLowerCase() == currentTask.answer.toLowerCase();
+    final isCorrect =
+        userInput.trim().toLowerCase() == currentTask.answer.toLowerCase();
     setState(() {
       showFeedback = true;
       correct = isCorrect;
@@ -76,19 +82,22 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
 
           showDialog(
             context: context,
-            builder: (context) => AlertDialog(
-              title: const Text("🎉 Level Up!"),
-              content: Text("Great job! You've advanced to level $newLevel."),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    setState(_loadNextTask);
-                  },
-                  child: const Text("Continue"),
+            builder:
+                (context) => AlertDialog(
+                  title: const Text("🎉 Level Up!"),
+                  content: Text(
+                    "Great job! You've advanced to level $newLevel.",
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        setState(_loadNextTask);
+                      },
+                      child: const Text("Continue"),
+                    ),
+                  ],
                 ),
-              ],
-            ),
           );
         }
       }
@@ -122,7 +131,7 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
                 ElevatedButton(
                   onPressed: () => setState(() => showIntro = false),
                   child: const Text('Start'),
-                )
+                ),
               ],
             ),
           ),
@@ -140,7 +149,7 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () => Navigator.pop(context),
-          )
+          ),
         ],
       ),
       body: Padding(
@@ -168,7 +177,10 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
             if (!showFeedback)
               ElevatedButton(
                 onPressed: _submitAnswer,
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                ),
                 child: const Text('Check Answer'),
               ),
 
@@ -198,19 +210,21 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
                 children: [
                   if (!correct)
                     ElevatedButton(
-                      onPressed: () => setState(() {
-                        showFeedback = false;
-                        userInput = '';
-                        inputEnabled = true;
-                      }),
+                      onPressed:
+                          () => setState(() {
+                            showFeedback = false;
+                            userInput = '';
+                            inputEnabled = true;
+                          }),
                       child: const Text('Retry'),
                     ),
                   if (!correct) const SizedBox(width: 16),
                   ElevatedButton(
-                    onPressed: () => setState(() {
-                      _loadNextTask();
-                      inputEnabled = true;
-                    }),
+                    onPressed:
+                        () => setState(() {
+                          _loadNextTask();
+                          inputEnabled = true;
+                        }),
                     child: const Text('Next'),
                   ),
                 ],
@@ -218,7 +232,10 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
             ],
 
             const SizedBox(height: 20),
-            Text('Streak: $correctStreak', style: const TextStyle(fontWeight: FontWeight.bold))
+            Text(
+              'Streak: $correctStreak',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       ),
@@ -247,4 +264,3 @@ class _SpellingGamePageState extends State<SpellingGamePage> with SingleTickerPr
     );
   }
 }
-

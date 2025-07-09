@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'core/local/user_session.dart';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 
 class SynAntMatchPage extends StatefulWidget {
   const SynAntMatchPage({super.key});

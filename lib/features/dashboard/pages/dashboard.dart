@@ -1,4 +1,5 @@
 import 'package:first_app/core/local/user_session.dart';
+import 'package:first_app/features/assessment/pages/assessmentpage.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../activity/pages/activitiespage.dart';
@@ -62,7 +63,7 @@ class LearningDashboard extends StatelessWidget {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => ProgressReportPage(),
+                      builder: (context) => UnifiedAssessmentStepper(),
                     ),
                   ),
             ),

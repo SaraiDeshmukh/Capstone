@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'core/local/user_session.dart';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 
 class StorySnippetsPage extends StatefulWidget {
   const StorySnippetsPage({super.key});

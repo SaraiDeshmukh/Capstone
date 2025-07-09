@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'core/local/user_session.dart';
-import 'cefr_data.dart';
+import 'data/model/cefr_data.dart';
 
 class MatchTheWordPage extends StatefulWidget {
   const MatchTheWordPage({super.key});
