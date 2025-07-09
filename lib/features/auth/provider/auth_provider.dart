@@ -39,6 +39,13 @@ class FirebaseAuthProvider with ChangeNotifier {
             .collection('users')
             .doc(res.user!.uid)
             .set({"email": email, "userName": name, "cefrLevel": 'A1'});
+
+        // await FirebaseFirestore.instance.collection('score').add({
+        //   'uid' : FirebaseAuth.instance.currentUser!.uid,
+        //   'score_toungue' : score,
+        //   'total_score' : 100,
+        //   'createdAt' :Timestamp.now(),
+        // });
       }
       return res.user != null;
     } catch (e) {
