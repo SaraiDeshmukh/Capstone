@@ -98,7 +98,7 @@ class SignInPage extends StatelessWidget {
                           UserSession.cefrLevel =
                               'B1'; // default level for demo
 
-                          Navigator.pushReplacementNamed(context, '/dashboard');
+                          if(res)Navigator.pushReplacementNamed(context, '/dashboard');
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lottie/lottie.dart';
 import 'data/model/cefr_data.dart';
 import 'core/local/user_session.dart';
 
@@ -17,12 +19,14 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   List<String> currentWords = [];
   List<String> originalOrder = [];
   List<String> selectedWords = [];
+  List<String> _usedWords = [];
   String feedback = '';
   bool isCorrect = false;
   int score = 0;
   int streak = 0;
   bool showIntro = true;
   bool showLevelUp = false;
+  bool showConfetti = false;
   Timer? _timer;
   int _timeLeft = 30;
   bool _hasSubmitted = false;
@@ -35,7 +39,6 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    loadNewTask();
   }
 
   @override
@@ -65,17 +68,18 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   }
 
   void loadNewTask() {
-    final available =
-        jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
+    final available = jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
     final task = available.first;
 
     setState(() {
       originalOrder = task.correctOrder;
       currentWords = List<String>.from(task.words)..shuffle();
       selectedWords.clear();
+      _usedWords.clear();
       feedback = '';
       isCorrect = false;
       _hasSubmitted = false;
+      showIntro = false;
     });
     startTimer();
   }
@@ -92,23 +96,19 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
         streak++;
         _iconController.forward(from: 0);
         if (streak >= 10) {
-          showLevelUp = true;
+          showConfetti = true;
+          Future.delayed(const Duration(seconds: 3), () {
+            setState(() {
+              showConfetti = false;
+              showLevelUp = true;
+            });
+          });
         }
       } else {
         streak = 0;
         _iconController.forward(from: 0);
       }
     });
-  }
-
-  void retry() {
-    setState(() {
-      feedback = '';
-      selectedWords.clear();
-      streak = 0;
-      _hasSubmitted = false;
-    });
-    startTimer();
   }
 
   void upgradeLevel() {
@@ -122,36 +122,57 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
         score = 0;
         streak = 0;
         showLevelUp = false;
+        showIntro = true;
       });
-      loadNewTask();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
+    if (showConfetti) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
+        body: Center(
+          child: Lottie.asset(
+            'assets/confetti.lottie',
+            repeat: false,
+            width: 300,
+            height: 300,
+          ),
+        ),
+      );
+    }
 
     if (showIntro) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('Word Jumble (Expanded)'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('Word Jumble ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFB5E8),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  "Rearrange the words to form a meaningful sentence. Drag words to the blanks in 30 seconds, then submit.",
+                  "Rearrange the words to form a meaningful sentence in 30 seconds!",
                   style: TextStyle(fontSize: 18),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () => setState(() => showIntro = false),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.yellow,
+                    foregroundColor: Colors.black,
+                  ),
+                  onPressed: loadNewTask,
                   child: const Text("Start Activity"),
                 ),
               ],
@@ -163,154 +184,203 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
 
     if (showLevelUp) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('Level Up!', style: GoogleFonts.leagueSpartan()),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "Awesome work!",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've advanced to level $currentLevel!",
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: upgradeLevel,
-                child: const Text("Continue"),
-              ),
-            ],
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFB5E8),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("🎉 Awesome work!", style: TextStyle(fontSize: 22)),
+                const SizedBox(height: 12),
+                Text("You've advanced to level $currentLevel!",
+                    style: const TextStyle(fontSize: 18)),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.yellow,
+                    foregroundColor: Colors.black,
+                  ),
+                  onPressed: upgradeLevel,
+                  child: const Text("Continue"),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
+    final availableWords = currentWords.where((w) => !_usedWords.contains(w)).toList();
+
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Word Jumble - Level $currentLevel'),
-        backgroundColor: const Color(0xFF8ACBCC),
+        title: Text('Word Jumble ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+        backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('Time Left: $_timeLeft seconds', style: theme.bodyLarge),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children:
-                  currentWords.map((word) {
-                    return Draggable<String>(
-                      data: word,
-                      feedback: Material(
-                        color: Colors.transparent,
-                        child: Chip(label: Text(word)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFB5E8),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    Text('⏱ Time Left: $_timeLeft seconds',
+                        style: Theme.of(context).textTheme.bodyLarge),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: availableWords.map((word) {
+                        return Draggable<String>(
+                          data: word,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color.fromARGB(255, 75, 224, 209),
+                                border: Border.all(color: Colors.black),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(word, style: const TextStyle(color: Colors.black)),
+                            ),
+                          ),
+                          childWhenDragging: Opacity(
+                            opacity: 0.3,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                 color: const Color.fromARGB(255, 75, 224, 209),
+                                border: Border.all(color: Colors.black),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(word, style: const TextStyle(color: Colors.black)),
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                               color: const Color.fromARGB(255, 75, 224, 209),
+                              border: Border.all(color: Colors.black),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(word, style: const TextStyle(color: Colors.black)),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 24),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: List.generate(
+                        originalOrder.length,
+                        (index) {
+                          final word = index < selectedWords.length ? selectedWords[index] : '';
+                          return DragTarget<String>(
+                            builder: (context, candidateData, rejectedData) {
+                              return GestureDetector(
+                                onTap: () {
+                                  if (word.isNotEmpty) {
+                                    setState(() {
+                                      _usedWords.remove(word);
+                                      selectedWords.removeAt(index);
+                                    });
+                                  }
+                                },
+                                child: Container(
+                                  width: 100,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: word.isNotEmpty ? Color.fromARGB(255, 75, 224, 209) : Colors.white,
+                                    border: Border.all(color: Colors.black, width: 2),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(word, style: const TextStyle(color: Colors.black)),
+                                ),
+                              );
+                            },
+                            onAcceptWithDetails: (details) {
+                              if (selectedWords.length < originalOrder.length) {
+                                setState(() {
+                                  selectedWords.add(details.data);
+                                  _usedWords.add(details.data);
+                                });
+                              }
+                            },
+                          );
+                        },
                       ),
-                      childWhenDragging: Opacity(
-                        opacity: 0.3,
-                        child: Chip(label: Text(word)),
-                      ),
-                      child: Chip(label: Text(word)),
-                    );
-                  }).toList(),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: List.generate(
-                originalOrder.length,
-                (index) => DragTarget<String>(
-                  builder:
-                      (context, candidateData, rejectedData) => Container(
-                        width: 90,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          index < selectedWords.length
-                              ? selectedWords[index]
-                              : '____',
-                        ),
-                      ),
-                  onAcceptWithDetails: (data) {
-                    if (selectedWords.length < originalOrder.length) {
-                      onAcceptWithDetails:
-                      (details) =>
-                          setState(() => selectedWords.add(details.data));
-                    }
-                  },
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            if (feedback.isNotEmpty)
-              Column(
-                children: [
-                  AnimatedBuilder(
-                    animation: _iconController,
-                    builder: (context, child) {
-                      return Transform.scale(
-                        scale: 1.0 + (_iconController.value * 0.5),
-                        child: Icon(
-                          isCorrect ? Icons.star : Icons.cancel,
-                          color: isCorrect ? Colors.yellow : Colors.red,
-                          size: 48,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    feedback,
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: isCorrect ? Colors.green : Colors.red,
-                      fontWeight: FontWeight.bold,
+              const SizedBox(height: 24),
+              if (feedback.isNotEmpty)
+                Column(
+                  children: [
+                    AnimatedBuilder(
+                      animation: _iconController,
+                      builder: (context, child) {
+                        return Transform.scale(
+                          scale: 1.0 + (_iconController.value * 0.5),
+                          child: Icon(
+                            isCorrect ? Icons.star : Icons.cancel,
+                            color: isCorrect ? Colors.yellow : Colors.red,
+                            size: 48,
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    Text(
+                      feedback,
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: isCorrect ? Colors.green : Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.yellow,
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: _hasSubmitted ? loadNewTask : checkAnswer,
+                child: Text(_hasSubmitted ? 'Next' : 'Submit'),
               ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (!_hasSubmitted)
-                  ElevatedButton(
-                    onPressed: checkAnswer,
-                    child: const Text('Submit'),
-                  )
-                else
-                  ElevatedButton(
-                    onPressed: loadNewTask,
-                    child: const Text('Next'),
-                  ),
-                const SizedBox(width: 16),
-                if (!isCorrect && feedback.isNotEmpty)
-                  ElevatedButton(onPressed: retry, child: const Text('Retry')),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text('Score: $score/10', style: const TextStyle(fontSize: 16)),
-            Text('Streak: $streak', style: const TextStyle(fontSize: 16)),
-          ],
+              const SizedBox(height: 20),
+              Text('Score: $score | Streak: $streak'),
+            ],
+          ),
         ),
       ),
     );
   }
 }
+

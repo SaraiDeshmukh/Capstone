@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'data/model/cefr_data.dart';
 import 'core/local/user_session.dart';
 
@@ -9,8 +10,7 @@ class VerbHeroPage extends StatefulWidget {
   State<VerbHeroPage> createState() => _VerbHeroPageState();
 }
 
-class _VerbHeroPageState extends State<VerbHeroPage>
-    with SingleTickerProviderStateMixin {
+class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   String _currentLevel = UserSession.cefrLevel;
 
@@ -43,9 +43,7 @@ class _VerbHeroPageState extends State<VerbHeroPage>
   }
 
   void _loadQuestions() {
-    final pool =
-        verbHeroQuestions.where((q) => q.level == _currentLevel).toList()
-          ..shuffle();
+    final pool = verbHeroQuestions.where((q) => q.level == _currentLevel).toList()..shuffle();
     _questions = pool.take(10).toList();
     _currentIndex = 0;
     _score = 0;
@@ -114,30 +112,29 @@ class _VerbHeroPageState extends State<VerbHeroPage>
   Widget build(BuildContext context) {
     if (_showLevelUp) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
-          foregroundColor: Colors.black,
+          title: Text('🎉 Level Up! ($_currentLevel)', style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
+          backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "Awesome work!",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've advanced to level $_currentLevel!",
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _levelUp,
-                child: const Text("Continue"),
-              ),
-            ],
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.pink.shade100,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                Text("You've advanced to level $_currentLevel!", style: const TextStyle(fontSize: 18)),
+                const SizedBox(height: 20),
+                ElevatedButton(onPressed: _levelUp, child: const Text("Continue")),
+              ],
+            ),
           ),
         ),
       );
@@ -145,26 +142,26 @@ class _VerbHeroPageState extends State<VerbHeroPage>
 
     if (_showInstructions) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text("Verb Hero"),
-          backgroundColor: const Color(0xFF8ACBCC),
-          foregroundColor: Colors.black,
+          title: Text("Verb Hero ($_currentLevel)", style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
+          backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
-          child: Padding(
+          child: Container(
             padding: const EdgeInsets.all(24),
+            margin: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.pink.shade100,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Welcome to Verb Hero!',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
+                const Text("Welcome to Verb Hero!", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 const Text(
-                  'Read the sentence carefully. Choose the correct verb form to complete it.\n\n'
-                  'Get 10 right in a row to level up!',
+                  'Read the sentence carefully. Choose the correct verb form to complete it.\n\nGet 10 right in a row to level up!',
                   style: TextStyle(fontSize: 18),
                   textAlign: TextAlign.center,
                 ),
@@ -184,89 +181,94 @@ class _VerbHeroPageState extends State<VerbHeroPage>
     final options = [...question.options]..shuffle();
 
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Verb Hero ($_currentLevel)'),
-        backgroundColor: const Color(0xFF8ACBCC),
-        foregroundColor: Colors.black,
+        title: Text('Verb Hero ($_currentLevel)', style: GoogleFonts.leagueSpartan()),
+        backgroundColor: const Color(0xFFC77DFF),
       ),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                question.sentence.replaceAll('___', '____'),
-                style: const TextStyle(fontSize: 20),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              if (!_hasAnswered)
-                ...options.map(
-                  (opt) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: ElevatedButton(
-                      onPressed: () => _checkAnswer(opt, question.answer),
-                      child: Text(opt),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.pink.shade100,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  question.sentence.replaceAll('___', '____'),
+                  style: const TextStyle(fontSize: 20),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                if (!_hasAnswered)
+                  ...options.map(
+                    (opt) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: ElevatedButton(
+                        onPressed: () => _checkAnswer(opt, question.answer),
+                        child: Text(opt),
+                      ),
                     ),
                   ),
-                ),
-              if (_hasAnswered)
-                Column(
-                  children: [
-                    AnimatedBuilder(
-                      animation: _iconController,
-                      builder: (context, child) {
-                        return Transform.scale(
-                          scale: 1.0 + (_iconController.value * 0.5),
-                          child: Icon(
-                            _wasCorrect ? Icons.star : Icons.cancel,
-                            color: _wasCorrect ? Colors.yellow : Colors.red,
-                            size: 48,
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _feedback,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: _wasCorrect ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.w600,
+                if (_hasAnswered)
+                  Column(
+                    children: [
+                      AnimatedBuilder(
+                        animation: _iconController,
+                        builder: (context, child) {
+                          return Transform.scale(
+                            scale: 1.0 + (_iconController.value * 0.5),
+                            child: Icon(
+                              _wasCorrect ? Icons.star : Icons.cancel,
+                              color: _wasCorrect ? Colors.yellow : Colors.red,
+                              size: 48,
+                            ),
+                          );
+                        },
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (!_wasCorrect)
-                          ElevatedButton(
-                            onPressed: _retry,
-                            child: const Text("Try Again"),
-                          ),
-                        if (!_wasCorrect) const SizedBox(width: 16),
-                        ElevatedButton(
-                          onPressed: _nextQuestion,
-                          child: const Text("Next"),
+                      const SizedBox(height: 10),
+                      Text(
+                        _feedback,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: _wasCorrect ? Colors.green : Colors.red,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
-                    ),
-                  ],
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (!_wasCorrect)
+                            ElevatedButton(
+                              onPressed: _retry,
+                              child: const Text("Try Again"),
+                            ),
+                          if (!_wasCorrect) const SizedBox(width: 16),
+                          ElevatedButton(
+                            onPressed: _nextQuestion,
+                            child: const Text("Next"),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 30),
+                Text(
+                  'Score: $_score |  Streak: $_correctInARow',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-              const SizedBox(height: 30),
-              Text(
-                'Score: $_score/10  |  Streak: $_correctInARow',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+

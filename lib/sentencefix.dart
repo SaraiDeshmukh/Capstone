@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 import 'data/model/cefr_data.dart';
 import 'core/local/user_session.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lottie/lottie.dart';
 
 class FixTheSentencePage extends StatefulWidget {
   const FixTheSentencePage({super.key});
@@ -25,6 +27,9 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   String _feedback = '';
   int? _selectedWordIndex;
   String _editedWord = '';
+  List<String> _userWords = [];
+  bool _showConfetti = false;
+  final TextEditingController _editController = TextEditingController();
 
   late AnimationController _iconController;
 
@@ -36,11 +41,17 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
+    _editController.addListener(() {
+      setState(() {
+        _editedWord = _editController.text;
+      });
+    });
   }
 
   @override
   void dispose() {
     _iconController.dispose();
+    _editController.dispose();
     super.dispose();
   }
 
@@ -58,19 +69,22 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _feedback = '';
       _editedWord = '';
       _selectedWordIndex = null;
+      _userWords = _questions.first.incorrect.split(' ');
     });
   }
 
   void _checkAnswer() {
-    final correctWords = _questions[_currentIndex].correct.split(' ');
-    final userWords = List<String>.from(
-      _questions[_currentIndex].incorrect.split(' '),
-    );
-    if (_selectedWordIndex != null && _editedWord.isNotEmpty) {
-      userWords[_selectedWordIndex!] = _editedWord;
+    // First, apply any pending changes from the current selection
+    if (_selectedWordIndex != null) {
+      _userWords.removeAt(_selectedWordIndex!);
+      List<String> editedWords = _editedWord.trim().split(' ');
+      editedWords = editedWords.where((word) => word.isNotEmpty).toList();
+      _userWords.insertAll(_selectedWordIndex!, editedWords);
     }
-
-    final isCorrect = const ListEquality().equals(userWords, correctWords);
+    
+    final correctWords = _questions[_currentIndex].correct.split(' ');
+    final isCorrect = const ListEquality().equals(_userWords, correctWords);
+    
     setState(() {
       _hasSubmitted = true;
       _wasCorrect = isCorrect;
@@ -81,7 +95,13 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
         _correctInARow++;
         _score++;
         if (_correctInARow >= 10) {
-          _showLevelUp = true;
+          _showConfetti = true;
+          Future.delayed(const Duration(seconds: 3), () {
+            setState(() {
+              _showConfetti = false;
+              _showLevelUp = true;
+            });
+          });
         }
       } else {
         _correctInARow = 0;
@@ -96,8 +116,10 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _selectedWordIndex = null;
       _editedWord = '';
       _wasCorrect = false;
+      _editController.clear(); // Clear the text controller
       if (_currentIndex < _questions.length - 1) {
         _currentIndex++;
+        _userWords = _questions[_currentIndex].incorrect.split(' ');
       } else {
         _loadQuestionsForLevel(_currentLevel);
       }
@@ -111,6 +133,9 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _editedWord = '';
       _selectedWordIndex = null;
       _correctInARow = 0;
+      _editController.clear(); // Clear the text controller
+      // Reset to original incorrect sentence
+      _userWords = _questions[_currentIndex].incorrect.split(' ');
     });
   }
 
@@ -125,33 +150,46 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _loadQuestionsForLevel(_currentLevel);
     }
   }
+  String _getNextLevel() {
+  final idx = cefrLevels.indexOf(_currentLevel);
+  return idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : _currentLevel;
+}
 
   @override
   Widget build(BuildContext context) {
     final question = _questions[_currentIndex];
-    final userWords = List<String>.from(question.incorrect.split(' '));
 
     if (_showIntro) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('Fix the Sentence'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('Fix the Sentence', style: GoogleFonts.leagueSpartan()),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Padding(
+          child: Container(
             padding: const EdgeInsets.all(24),
+            margin: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFB5E8),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
                   'Tap the incorrect word to fix it. Type the correction, then submit!',
                   style: TextStyle(fontSize: 18),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: () => setState(() => _showIntro = false),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.yellow,
+                    foregroundColor: Colors.black,
+                  ),
                   child: const Text('Start'),
                 ),
               ],
@@ -161,144 +199,209 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       );
     }
 
+    if (_showConfetti) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
+        body: Center(
+          child: Lottie.asset('assets/confetti.lottie', repeat: false),
+        ),
+      );
+    }
+
     if (_showLevelUp) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('🎉 Level Up!', style: GoogleFonts.leagueSpartan()),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "Awesome work!",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've advanced to level $_currentLevel!",
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _levelUp,
-                child: const Text("Continue"),
-              ),
-            ],
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFB5E8),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
+                Text(
+  "You've advanced to level ${_getNextLevel()}!",
+  style: const TextStyle(fontSize: 18),
+),
+
+                const SizedBox(height: 30),
+                ElevatedButton(
+                  onPressed: _levelUp,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.yellow,
+                    foregroundColor: Colors.black,
+                  ),
+                  child: const Text("Continue"),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Fix the Sentence ($_currentLevel)'),
-        backgroundColor: const Color(0xFF8ACBCC),
+        title: Text('Fix the Sentence ($_currentLevel)', style: GoogleFonts.leagueSpartan()),
+        backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Wrap(
-                spacing: 8,
-                children: List.generate(userWords.length, (index) {
-                  return GestureDetector(
-                    onTap:
-                        _hasSubmitted
-                            ? null
-                            : () => setState(() {
-                              _selectedWordIndex = index;
-                              _editedWord = userWords[index];
-                            }),
-                    child: Chip(
-                      label: Text(
-                        index == _selectedWordIndex
-                            ? _editedWord
-                            : userWords[index],
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      backgroundColor:
-                          index == _selectedWordIndex
-                              ? Colors.amber
-                              : Colors.grey[200],
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 20),
-              if (_selectedWordIndex != null && !_hasSubmitted)
-                TextField(
-                  onChanged: (val) => setState(() => _editedWord = val),
-                  controller: TextEditingController(text: _editedWord),
-                  decoration: const InputDecoration(
-                    labelText: 'Edit selected word',
-                  ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // FIXED: Center-aligned container
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFB5E8),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              const SizedBox(height: 20),
-              if (_feedback.isNotEmpty)
-                Column(
+                child: Column(
                   children: [
-                    AnimatedBuilder(
-                      animation: _iconController,
-                      builder: (context, child) {
-                        return Transform.scale(
-                          scale: 1.0 + (_iconController.value * 0.5),
-                          child: Icon(
-                            _wasCorrect ? Icons.star : Icons.cancel,
-                            color: _wasCorrect ? Colors.yellow : Colors.red,
-                            size: 48,
+                    const Text(
+                      'Tap a word to edit it. Fix the sentence!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: List.generate(_userWords.length, (index) {
+                        return GestureDetector(
+                          onTap: _hasSubmitted
+                              ? null
+                              : () {
+                                  // First, apply any pending changes from the previous selection
+                                  if (_selectedWordIndex != null && _selectedWordIndex != index) {
+                                    _userWords.removeAt(_selectedWordIndex!);
+                                    List<String> editedWords = _editedWord.trim().split(' ');
+                                    editedWords = editedWords.where((word) => word.isNotEmpty).toList();
+                                    _userWords.insertAll(_selectedWordIndex!, editedWords);
+                                  }
+                                  
+                                  setState(() {
+                                    _selectedWordIndex = index;
+                                    _editedWord = _userWords[index];
+                                    _editController.text = _userWords[index];
+                                  });
+                                },
+                          child: Chip(
+                            label: Text(
+                              index == _selectedWordIndex ? _editedWord : _userWords[index],
+                              style: const TextStyle(fontSize: 18),
+                            ),
+                            backgroundColor: index == _selectedWordIndex ? Colors.tealAccent : Colors.grey[200],
                           ),
                         );
-                      },
+                      }),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _feedback,
-                      style: TextStyle(
-                        fontSize: 18,
-                        color: _wasCorrect ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(height: 20),
+                    // FIXED: Center-aligned text field
+                    if (_selectedWordIndex != null && !_hasSubmitted)
+                      Center(
+                        child: Container(
+                          width: 200, // Fixed width for better center alignment
+                          child: TextField(
+                            controller: _editController,
+                            textAlign: TextAlign.center,
+                            decoration: const InputDecoration(
+                              labelText: 'Edit selected word',
+                              // FIXED: Center-aligned label
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    const SizedBox(height: 20),
+                    if (_feedback.isNotEmpty)
+                      Column(
+                        children: [
+                          AnimatedBuilder(
+                            animation: _iconController,
+                            builder: (context, child) {
+                              return Transform.scale(
+                                scale: 1.0 + (_iconController.value * 0.5),
+                                child: Icon(
+                                  _wasCorrect ? Icons.star : Icons.cancel,
+                                  color: _wasCorrect ? Colors.yellow : Colors.red,
+                                  size: 48,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _feedback,
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: _wasCorrect ? Colors.green : Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
-              const SizedBox(height: 20),
-              if (!_hasSubmitted)
-                ElevatedButton(
-                  onPressed: _checkAnswer,
-                  child: const Text('Submit'),
-                )
-              else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (!_wasCorrect)
-                      ElevatedButton(
-                        onPressed: _retry,
-                        child: const Text('Retry'),
-                      ),
-                    const SizedBox(width: 16),
-                    ElevatedButton(
-                      onPressed: _nextQuestion,
-                      child: const Text('Next'),
-                    ),
-                  ],
-                ),
-              const SizedBox(height: 24),
-              Text('Score: $_score / 10', style: const TextStyle(fontSize: 16)),
-              Text(
-                'Streak: $_correctInARow',
-                style: const TextStyle(fontSize: 16),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 24),
+            if (!_hasSubmitted)
+              ElevatedButton(
+                onPressed: _checkAnswer,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.yellow,
+                  foregroundColor: Colors.black,
+                ),
+                child: const Text('Submit'),
+              )
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (!_wasCorrect)
+                    ElevatedButton(
+                      onPressed: _retry,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.yellow,
+                        foregroundColor: Colors.black,
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  const SizedBox(width: 16),
+                  ElevatedButton(
+                    onPressed: _nextQuestion,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.yellow,
+                      foregroundColor: Colors.black,
+                    ),
+                    child: const Text('Next'),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 24),
+            Text('Score: $_score | Streak: $_correctInARow', style: const TextStyle(fontSize: 16)),
+          
+          ],
         ),
       ),
     );
   }
 }
+
+
+

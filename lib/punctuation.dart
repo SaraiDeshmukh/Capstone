@@ -369,7 +369,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage> w
                 ),
                 const SizedBox(height: 20),
                 Text(
-  'Correct in a row: ${UserSession.correctInARow} |   Correct: $_totalCorrect / ${_currentIndex + 1}',
+  'Streak: ${UserSession.correctInARow} |   Score: $_totalCorrect / ${_currentIndex + 1}',
   style: const TextStyle(fontSize: 16),
   textAlign: TextAlign.center,
 ),

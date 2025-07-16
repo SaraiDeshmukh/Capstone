@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math';
 import 'dart:math' as math;
+import 'package:google_fonts/google_fonts.dart';
 import 'core/local/user_session.dart';
 import 'data/model/cefr_data.dart';
 
@@ -171,30 +172,47 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
     super.dispose();
   }
 
+  Widget _buildPinkCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(maxWidth: 600, minHeight: 200),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFD6E8),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (showIntro) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('Flashcard Explorer'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('Flashcard Explorer',
+              style: GoogleFonts.leagueSpartan(color: Colors.black)),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Learn new words through flashcards and quiz yourself! Tap the flashcards to see the meaning and usage of the word.',
-                style: TextStyle(fontSize: 18),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () => setState(() => showIntro = false),
-                child: const Text('Start Activity'),
-              ),
-            ],
+          child: _buildPinkCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Learn new words through flashcards and quiz yourself! Tap the flashcards to see the meaning and usage of the word.',
+                  style: TextStyle(fontSize: 18),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => setState(() => showIntro = false),
+                  child: const Text('Start Activity'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -202,39 +220,45 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
 
     if (showLevelUp) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          title: Text('🎉 Level Up!',
+              style: GoogleFonts.leagueSpartan(color: Colors.black)),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Fantastic!',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've unlocked level $currentLevel!",
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _levelUp,
-                child: const Text('Continue'),
-              ),
-            ],
+          child: _buildPinkCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Fantastic!',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "You've advanced to level ${levelOrder[levelOrder.indexOf(currentLevel) + 1]}!",
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(height: 30),
+                ElevatedButton(
+                  onPressed: _levelUp,
+                  child: const Text('Continue'),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Flashcards – Level $currentLevel'),
-        backgroundColor: const Color(0xFF8ACBCC),
+        title: Text('Flashcard Explorer (Level $currentLevel)',
+            style: GoogleFonts.leagueSpartan(color: Colors.black)),
+        backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
       body: Padding(
@@ -267,15 +291,14 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                 final isBackVisible = _flipController.value >= 0.5;
                 return Transform(
                   alignment: Alignment.center,
-                  transform:
-                      Matrix4.identity()
-                        ..setEntry(3, 2, 0.001)
-                        ..rotateY(math.pi * _flipController.value),
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.001)
+                    ..rotateY(math.pi * _flipController.value),
                   child: Container(
                     width: 300,
                     height: 180,
                     decoration: BoxDecoration(
-                      color: Colors.amber[100],
+                      color: const Color(0xFFFFD6E8),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(color: Colors.black26, blurRadius: 8),
@@ -284,39 +307,38 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
-                        child:
-                            isBackVisible
-                                ? Transform(
-                                  alignment: Alignment.center,
-                                  transform: Matrix4.rotationY(math.pi),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        card.definition,
-                                        style: const TextStyle(fontSize: 18),
-                                        textAlign: TextAlign.center,
+                        child: isBackVisible
+                            ? Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.rotationY(math.pi),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      card.definition,
+                                      style: const TextStyle(fontSize: 18),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Example: ${card.example}',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontStyle: FontStyle.italic,
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Example: ${card.example}',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ],
-                                  ),
-                                )
-                                : Text(
-                                  card.word,
-                                  style: const TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  textAlign: TextAlign.center,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
                                 ),
+                              )
+                            : Text(
+                                card.word,
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
                       ),
                     ),
                   ),
@@ -326,11 +348,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
           ),
           const SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed:
-                () =>
-                    _speak("${card.word}. ${card.definition}. ${card.example}"),
+            onPressed: () => _speak(
+                "${card.word}. ${card.definition}. ${card.example}"),
             icon: const Icon(Icons.volume_up),
-            label: const Text("Speak"),
+            label: const Text("Hear the word"),
           ),
           const SizedBox(height: 20),
           Row(
@@ -341,7 +362,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                 child: const Text('Previous'),
               ),
               const SizedBox(width: 16),
-              ElevatedButton(onPressed: _nextCard, child: const Text('Next')),
+              ElevatedButton(
+                onPressed: _nextCard,
+                child: const Text('Next'),
+              ),
             ],
           ),
         ],
@@ -354,64 +378,70 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
     final correct = question['correct'];
 
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'What is the meaning of "${question['word']}"?',
-            style: const TextStyle(fontSize: 20),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          if (!showFeedback)
-            ...question['options'].map<Widget>(
-              (opt) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: ElevatedButton(
-                  onPressed: () => _answerQuiz(opt),
-                  child: Text(opt),
+      child: _buildPinkCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'What is the meaning of "${question['word']}"?',
+              style: const TextStyle(fontSize: 20),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            if (!showFeedback)
+              ...question['options'].map<Widget>(
+                (opt) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: ElevatedButton(
+                    onPressed: () => _answerQuiz(opt),
+                    child: Text(opt),
+                  ),
                 ),
               ),
-            ),
-          if (showFeedback) ...[
-            Icon(
-              lastAnswerCorrect ? Icons.star : Icons.cancel,
-              color: lastAnswerCorrect ? Colors.yellow : Colors.red,
-              size: 48,
-            ),
-            const SizedBox(height: 10),
+            if (showFeedback) ...[
+              Icon(
+                lastAnswerCorrect ? Icons.star : Icons.cancel,
+                color: lastAnswerCorrect ? Colors.yellow : Colors.red,
+                size: 48,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                lastAnswerCorrect
+                    ? 'Great job! You got it right!'
+                    : 'Try again!',
+                style: TextStyle(
+                  fontSize: 18,
+                  color: lastAnswerCorrect ? Colors.green : Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (!lastAnswerCorrect)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ElevatedButton(
+                      onPressed: _retryQuiz,
+                      child: const Text('Retry'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: _nextQuizQuestion,
+                      child: const Text('Next'),
+                    ),
+                  ],
+                ),
+            ],
+            const SizedBox(height: 20),
             Text(
-              lastAnswerCorrect ? 'Great job! You got it right!' : 'Try again!',
-              style: TextStyle(
-                fontSize: 18,
-                color: lastAnswerCorrect ? Colors.green : Colors.red,
-                fontWeight: FontWeight.bold,
-              ),
+              'Score: $correctAnswers | Streak: $streak',
+              style: const TextStyle(fontSize: 16),
             ),
-            const SizedBox(height: 16),
-            if (!lastAnswerCorrect)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton(
-                    onPressed: _retryQuiz,
-                    child: const Text('Retry'),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: _nextQuizQuestion,
-                    child: const Text('Next'),
-                  ),
-                ],
-              ),
           ],
-          const SizedBox(height: 20),
-          Text(
-            'Score: $correctAnswers/10 | Streak: $streak',
-            style: const TextStyle(fontSize: 16),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
+
+

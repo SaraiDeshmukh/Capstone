@@ -327,7 +327,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
     if (percent < 90) return 'B2';
     if (percent < 100) return 'C1';
     return 'C2';
-  }
+  } // calculating cefr here
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +338,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
         grammarScores.fold(0, (a, b) => a + b) +
         comprehensionScores.fold(0, (a, b) => a + b);
     final level = _mapCEFRLevel(total.toInt());
-    UserSession.cefrLevel = level;
+    UserSession.cefrLevel = level; // cefr being called
 
     return Container(
       color: const Color(0xFFA0E7E5),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lottie/lottie.dart';
 import 'core/local/user_session.dart';
 import 'data/model/cefr_data.dart';
 
@@ -21,6 +23,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
   int _score = 0;
   bool _showIntro = true;
   bool _showLevelUp = false;
+  bool _showConfetti = false;
   bool _hasAnswered = false;
   bool _wasCorrect = false;
   String _feedback = '';
@@ -53,6 +56,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
       _correctInARow = 0;
       _showIntro = true;
       _showLevelUp = false;
+      _showConfetti = false;
       _hasAnswered = false;
       _feedback = '';
     });
@@ -67,7 +71,15 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
         _wasCorrect = true;
         _feedback = 'Great job!';
         _iconController.forward(from: 0);
-        if (_correctInARow >= 10) _showLevelUp = true;
+        if (_correctInARow >= 10) {
+          _showConfetti = true;
+          Future.delayed(const Duration(seconds: 3), () {
+            setState(() {
+              _showConfetti = false;
+              _showLevelUp = true;
+            });
+          });
+        }
       } else {
         _correctInARow = 0;
         _wasCorrect = false;
@@ -77,18 +89,21 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     });
   }
 
-  void _nextQuestion() {
-    setState(() {
-      _hasAnswered = false;
-      _feedback = '';
-      _wasCorrect = false;
-      if (_currentIndex < _questions.length - 1) {
-        _currentIndex++;
-      } else {
-        _loadQuestionsForLevel(_currentLevel);
-      }
-    });
-  }
+ void _nextQuestion() {
+  setState(() {
+    _hasAnswered = false;
+    _feedback = '';
+    _wasCorrect = false;
+
+    if (_currentIndex < _questions.length - 1) {
+      _currentIndex++;
+    } else {
+      // Reshuffle the same 10 questions and continue
+      _questions.shuffle();
+      _currentIndex = 0;
+    }
+  });
+}
 
   void _retryQuestion() {
     setState(() {
@@ -110,36 +125,82 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     }
   }
 
+  Widget _buildPinkCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(
+        maxWidth: 400,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFD6E8),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_showIntro) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('Synonym & Antonym Match'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
+          title: Text(
+            'Synonym & Antonym Match (Level $_currentLevel)',
+            style: GoogleFonts.leagueSpartan(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Match the word to the correct synonym or antonym.',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Remember: synonym means similar meaning while antonyms means opposite meaning.',
-                style: TextStyle(fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => setState(() => _showIntro = false),
-                child: const Text("Start Game"),
-              ),
-            ],
+          child: _buildPinkCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                const Text(
+                  'Match the word to the correct synonym or antonym.\n Remember, synonym means same meaning and antonym means opposite meaning.',
+                  style: TextStyle(fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => setState(() => _showIntro = false),
+                  child: const Text("Start Game"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_showConfetti) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFC77DFF),
+          foregroundColor: Colors.black,
+          title: Text(
+            '🎉 You did it!',
+            style: GoogleFonts.leagueSpartan(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
+        ),
+        body: Center(
+          child: Lottie.asset(
+            'assets/confetti.lottie',
+            repeat: false,
+            width: 300,
+            height: 300,
           ),
         ),
       );
@@ -147,30 +208,40 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
 
     if (_showLevelUp) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
+          title: Text(
+            '🎉 Level Up!',
+            style: GoogleFonts.leagueSpartan(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "Awesome work!",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've advanced to level $_currentLevel!",
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _levelUp,
-                child: const Text("Continue"),
-              ),
-            ],
+          child: _buildPinkCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Awesome work!",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "You've advanced to level $_currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(height: 30),
+                ElevatedButton(
+                  onPressed: _levelUp,
+                  child: const Text("Continue"),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -185,32 +256,35 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     shuffledOptions.shuffle();
 
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Synonym & Antonym Match ($_currentLevel)'),
-        backgroundColor: const Color(0xFF8ACBCC),
+        backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
+        title: Text(
+          'Synonym & Antonym ($_currentLevel)',
+          style: GoogleFonts.leagueSpartan(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
+        ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
+      body: Center(
+        child: _buildPinkCard(
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 'Pick the ${question.type}',
                 style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                    fontSize: 18, fontWeight: FontWeight.w600),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 'Word: ${question.word}',
                 style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                    fontSize: 22, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -267,7 +341,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
               ],
               const SizedBox(height: 24),
               Text(
-                'Score: $_score/5 | Streak: $_correctInARow',
+                'Score: $_score | Streak: $_correctInARow',
                 style: const TextStyle(fontSize: 16),
               ),
             ],

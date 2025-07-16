@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:lottie/lottie.dart';
 import 'data/model/cefr_data.dart';
 import 'core/local/user_session.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class WhatHappensNextPage extends StatefulWidget {
   const WhatHappensNextPage({super.key});
@@ -24,6 +26,7 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
   String _feedback = '';
   bool _hasAnswered = false;
   bool _showLevelUpScreen = false;
+  bool _showConfetti = false;
   bool _wasCorrect = false;
 
   late AnimationController _iconController;
@@ -55,13 +58,12 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
       _correctInARow = 0;
       _feedback = '';
       _hasAnswered = false;
-      _showIntro = true;
       _showLevelUpScreen = false;
     });
   }
 
   void _speak(String text) async {
-    await _tts.stop();
+    await _tts.setLanguage("en-IN");
     await _tts.setSpeechRate(0.5);
     await _tts.speak(text);
   }
@@ -75,91 +77,125 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
         _correctInARow++;
         _score++;
         _feedback = 'Great job!';
+        if (_correctInARow >= 10) {
+          _showConfetti = true;
+          Future.delayed(const Duration(seconds: 3), () {
+            setState(() {
+              _showConfetti = false;
+              _showLevelUpScreen = true;
+            });
+          });
+        }
       } else {
         _correctInARow = 0;
         _feedback = 'Oops! That wasn’t quite right.';
       }
       _iconController.forward(from: 0);
-      if (_correctInARow >= 10) _levelUp();
     });
   }
 
   void _next() {
-    setState(() {
-      if (_index < _questions.length - 1) {
-        _index++;
-        _feedback = '';
-        _hasAnswered = false;
-      } else {
-        _loadLevel(); // restart
-      }
-    });
-  }
+  setState(() {
+    _feedback = '';
+    _hasAnswered = false;
+    _index = (_index + 1) % _questions.length; // Loop indefinitely
+  });
+}
 
   void _levelUp() {
     final i = cefrLevels.indexOf(_currentLevel);
     if (i < cefrLevels.length - 1) {
       _currentLevel = cefrLevels[i + 1];
       UserSession.cefrLevel = _currentLevel;
-      _showLevelUpScreen = true;
     }
+    _loadLevel();
+  }
+
+  Widget _buildPinkCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(maxWidth: 500),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFD6E8),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUpScreen) {
+    final question = _questions[_index];
+
+    if (_showConfetti) {
       return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: const Text('🎉 Level Up!'),
-          backgroundColor: const Color(0xFF8ACBCC),
+          backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
+          title: const Text('🎉 You did it!'),
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                "Awesome work!",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "You've advanced to level $_currentLevel!",
-                style: const TextStyle(fontSize: 18),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: () {
-                  _loadLevel();
-                },
-                child: const Text("Continue"),
-              ),
-            ],
+          child: Lottie.asset(
+            'assets/confetti.lottie',
+            repeat: false,
+            width: 300,
+            height: 300,
           ),
         ),
       );
     }
 
-    if (_questions.isEmpty) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_showLevelUpScreen) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFC77DFF),
+          foregroundColor: Colors.black,
+          title: Text('Level Up!', style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)
+          ),
+        ),
+        body: Center(
+          child: _buildPinkCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("🎉 Awesome work!",
+                    style:
+                        TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
+                Text(
+                  "You've advanced to level $_currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 30),
+                ElevatedButton(
+                  onPressed: _levelUp,
+                  child: const Text("Continue"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
-    final question = _questions[_index];
-
     return Scaffold(
+      backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text("What Happens Next? ($_currentLevel)"),
-        backgroundColor: const Color(0xFF8ACBCC),
+        backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
+        title: Text("What Happens Next? ($_currentLevel)", style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
-        child:
-            _showIntro
-                ? Center(
+        child: _showIntro
+            ? Center(
+                child: _buildPinkCard(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text(
                         "Listen to the story snippet and guess what happens next!",
@@ -172,19 +208,21 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
                           setState(() => _showIntro = false);
                           _speak(question.snippet);
                         },
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.yellow),
                         child: const Text("Start"),
                       ),
                     ],
                   ),
-                )
-                : Center(
+                ),
+              )
+            : Center(
+                child: _buildPinkCard(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        "Story:",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      const Text("Story:",
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       Text(question.snippet, textAlign: TextAlign.center),
                       const SizedBox(height: 12),
@@ -194,10 +232,7 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
                         label: const Text("Listen Again"),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        "What happens next?",
-                        textAlign: TextAlign.center,
-                      ),
+                      const Text("What happens next?"),
                       const SizedBox(height: 8),
                       ...question.options.map(
                         (opt) => Padding(
@@ -219,11 +254,12 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
                                 return Transform.scale(
                                   scale: 1.0 + (_iconController.value * 0.5),
                                   child: Icon(
-                                    _wasCorrect ? Icons.star : Icons.cancel,
-                                    color:
-                                        _wasCorrect
-                                            ? Colors.yellow
-                                            : Colors.red,
+                                    _wasCorrect
+                                        ? Icons.star
+                                        : Icons.cancel,
+                                    color: _wasCorrect
+                                        ? Colors.yellow
+                                        : Colors.red,
                                     size: 48,
                                   ),
                                 );
@@ -234,7 +270,8 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
                               _feedback,
                               style: TextStyle(
                                 fontSize: 16,
-                                color: _wasCorrect ? Colors.green : Colors.red,
+                                color:
+                                    _wasCorrect ? Colors.green : Colors.red,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -245,23 +282,23 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
                           padding: const EdgeInsets.only(top: 16.0),
                           child: ElevatedButton(
                             onPressed: _next,
-                            child: Text(
-                              _index < _questions.length - 1
-                                  ? "Next"
-                                  : "Restart",
-                            ),
+                            child: Text(_index < _questions.length - 1
+                                ? "Next"
+                                : "Restart"),
                           ),
                         ),
                       const SizedBox(height: 24),
                       Text(
-                        "Score: $_score / 10   |   Streak: $_correctInARow",
+                        "Score: $_score  |   Streak: $_correctInARow",
                         style: const TextStyle(fontSize: 16),
                         textAlign: TextAlign.center,
                       ),
                     ],
                   ),
                 ),
+              ),
       ),
     );
   }
 }
+

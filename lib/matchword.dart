@@ -3,6 +3,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'core/local/user_session.dart';
 import 'data/model/cefr_data.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/local/progressmanager.dart';
 
 class MatchTheWordPage extends StatefulWidget {
   const MatchTheWordPage({super.key});
@@ -47,24 +48,43 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   }
 
   void _checkAnswer(String selected) {
-    final current = currentPool[currentIndex];
-    final isCorrect = selected == current.answer;
-    setState(() {
-      showFeedback = true;
-      correct = isCorrect;
-    });
+  final current = currentPool[currentIndex];
+  final isCorrect = selected == current.answer;
 
+  setState(() {
+    showFeedback = true;
+    correct = isCorrect;
     if (isCorrect) {
       correctInARow++;
       score++;
+      // 🔥 Log progress
+      UserProgressManager().addResult(
+        ActivityResult(
+          activityName: 'Match the Word',
+          category: SkillCategory.Spelling,
+          pointsScored: 1,
+          totalPoints: 1,
+        ),
+      );
       if (correctInARow >= 10) {
         _levelUp();
         return;
       }
     } else {
       correctInARow = 0;
+      // 🔥 Log wrong attempt
+      UserProgressManager().addResult(
+        ActivityResult(
+          activityName: 'Match the Word',
+          category: SkillCategory.Spelling,
+          pointsScored: 0,
+          totalPoints: 1,
+        ),
+      );
     }
-  }
+  });
+}
+
 
   void _nextQuestion() {
     if (currentIndex < currentPool.length - 1) {
@@ -235,7 +255,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
                 ],
                 const SizedBox(height: 30),
                 Text(
-                  'Score: $score | Correct in a row: $correctInARow',
+                  'Score: $score | Streak: $correctInARow',
                   style: const TextStyle(fontSize: 16),
                   textAlign: TextAlign.center,
                 ),

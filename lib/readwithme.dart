@@ -254,20 +254,6 @@ class _ReadWithMePageState extends State<ReadWithMePage>
       body: Container(
         color: const Color(0xFFA0E7E5), // Outer CEFR-blue background
         child: Center(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            margin: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFB5E8), // Inner pink card
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 8,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
             child: Container(
               color: const Color(0xFFA0E7E5), // Aqua blue background
               child: Padding(
@@ -299,13 +285,6 @@ class _ReadWithMePageState extends State<ReadWithMePage>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text(
-                                    '📖 Read With Me!',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
                                   const SizedBox(height: 16),
                                   const Text(
                                     'Read each sentence slowly and clearly.\nThen try saying it aloud!',
@@ -463,7 +442,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
                             ),
                             const SizedBox(height: 20),
                             Text(
-                              'Correct in a row: $_correctInARow   |   Correct: $_totalCorrect / ${_index + 1}',
+                              'Streak: $_correctInARow   |   Score: $_totalCorrect / ${_index + 1}',
                               style: const TextStyle(fontSize: 16),
                               textAlign: TextAlign.center,
                             ),
@@ -473,7 +452,6 @@ class _ReadWithMePageState extends State<ReadWithMePage>
             ),
           ),
         ),
-      ),
     );
   }
 }
