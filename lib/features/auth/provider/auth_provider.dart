@@ -55,4 +55,34 @@ class FirebaseAuthProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
+  logUserProgressToFirestore({required String activityName, required String category, required int pointsScored, required int totalPoints, required double wpm}) {}
 }
+ Future<void> logUserProgressToFirestore({
+    required String activityName,
+    required String category,
+    required int pointsScored,
+    required int totalPoints,
+    double? wpm,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final progressData = {
+      'activityName': activityName,
+      'category': category,
+      'pointsScored': pointsScored,
+      'totalPoints': totalPoints,
+      'timestamp': Timestamp.now(),
+    };
+
+    if (wpm != null) {
+      progressData['wpm'] = wpm;
+    }
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('progress')
+        .add(progressData);
+  }

@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
@@ -5,6 +6,8 @@ import 'core/local/user_session.dart';
 import 'data/model/cefr_data.dart';
 import 'package:lottie/lottie.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'features/auth/provider/auth_provider.dart'; // Firestore provider
 
 class StorySnippetsPage extends StatefulWidget {
   const StorySnippetsPage({super.key});
@@ -36,6 +39,10 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   int _currentIndex = 0;
 
   late AnimationController _iconController;
+
+  // ✅ WPM-related
+  DateTime? _startTime;
+  Duration _speakingDuration = Duration.zero;
 
   final Map<String, List<CEFRActivity>> storiesByLevel = {
     for (var level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
@@ -77,6 +84,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _startListening() async {
+    _startTime = DateTime.now();
     _spokenAnswer = '';
     bool available = await _speech.initialize(
       onStatus: (status) => setState(() => _isListening = status == 'listening'),
@@ -94,12 +102,19 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _stopListening() {
+    _speakingDuration = DateTime.now().difference(_startTime!);
     _speech.stop();
     setState(() => _isListening = false);
     _evaluate();
   }
 
-  void _evaluate() {
+  double _calculateWPM(String text, Duration duration) {
+    final words = text.trim().split(RegExp(r'\s+'));
+    final minutes = duration.inSeconds / 60;
+    return minutes == 0 ? 0 : words.length / minutes;
+  }
+
+  void _evaluate() async {
     final originalWords =
         currentStories[_currentIndex].expectedKeywords.map((k) => k.toLowerCase()).toList();
     final spokenWords = _spokenAnswer
@@ -111,6 +126,8 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
     for (final word in originalWords) {
       if (spokenWords.contains(word)) matchCount++;
     }
+
+    final wpm = _calculateWPM(_spokenAnswer, _speakingDuration);
 
     setState(() {
       _wasCorrect = matchCount > 0;
@@ -137,6 +154,16 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
         _iconController.forward(from: 0);
       }
     });
+
+    // Firestore logging
+    final authProvider = Provider.of<FirebaseAuthProvider>(context, listen: false);
+await authProvider.logUserProgressToFirestore(
+  activityName: 'Story Snippets',
+  category: 'Comprehension',
+  pointsScored: _wasCorrect ? 1 : 0,
+  totalPoints: 1,
+  wpm: wpm,
+);
   }
 
   void _nextStory() {
@@ -216,20 +243,11 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  "Fantastic!",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
+                const Text("Fantastic!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                Text(
-                  "You've advanced to level ${levels[levelIndex]}!",
-                  style: const TextStyle(fontSize: 18),
-                ),
+                Text("You've advanced to level ${levels[levelIndex]}!", style: const TextStyle(fontSize: 18)),
                 const SizedBox(height: 30),
-                ElevatedButton(
-                  onPressed: _levelUp,
-                  child: const Text("Continue"),
-                ),
+                ElevatedButton(onPressed: _levelUp, child: const Text("Continue")),
               ],
             ),
           ),
@@ -243,7 +261,6 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
         title: Text('Story Snippets (Level $level)', style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
-        
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -260,7 +277,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
                       ),
                       const SizedBox(height: 20),
                       ElevatedButton(
-                         style: ElevatedButton.styleFrom(backgroundColor: Colors.yellow),
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.yellow),
                         onPressed: () => setState(() => _showIntro = false),
                         child: const Text("Start Activity"),
                       ),
@@ -278,30 +295,23 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                current.passage,
-                                style: const TextStyle(fontSize: 18),
-                                textAlign: TextAlign.center,
-                              ),
+                              Text(current.passage, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center),
+                              const SizedBox(height: 20),
+                              ElevatedButton(onPressed: () => _speak(current.passage), child: const Text("Hear the Sentence")),
                               const SizedBox(height: 20),
                               ElevatedButton(
-                                onPressed: () => _speak(current.passage),
-                                child: const Text("Hear the Sentence"),
+                                style: ElevatedButton.styleFrom(backgroundColor: Colors.yellow),
+                                onPressed: () {
+                                  setState(() {
+                                    _showQuestion = true;
+                                    _spokenAnswer = '';
+                                    _hasAnswered = false;
+                                    _wasCorrect = false;
+                                    _feedback = '';
+                                  });
+                                },
+                                child: const Text("Show Question"),
                               ),
-                              const SizedBox(height: 20),
-                              ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.yellow),
-            onPressed: () {
-              setState(() {
-                _showQuestion = true;
-                _spokenAnswer = '';
-                _hasAnswered = false;
-                _wasCorrect = false;
-                _feedback = '';
-              });
-            },
-            child: const Text("Show Question"),
-          ),
                             ],
                           ),
                         ),
@@ -314,14 +324,9 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                current.question,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
+                              Text(current.question,
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                  textAlign: TextAlign.center),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
                                 onPressed: _isListening ? _stopListening : _startListening,
@@ -329,10 +334,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
                                 label: Text(_isListening ? 'Stop Listening' : 'Speak Answer'),
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                'You said: $_spokenAnswer',
-                                textAlign: TextAlign.center,
-                              ),
+                              Text('You said: $_spokenAnswer', textAlign: TextAlign.center),
                               const SizedBox(height: 12),
                               if (_hasAnswered)
                                 Column(
@@ -371,10 +373,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
                               const SizedBox(height: 16),
                               Text(
                                 'Score: $score  |  Streak: $correctStreak',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),

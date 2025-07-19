@@ -89,6 +89,7 @@ class SignInPage extends StatelessWidget {
                             emailController.text.trim(),
                             passwordController.text.trim(),
                           );
+                          
 
                           // data needs to be fetched from database
 

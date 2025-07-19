@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 class ProgressReportPage extends StatefulWidget {
   const ProgressReportPage({super.key});
@@ -22,13 +25,15 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     {"timestamp": "2025-06-29", "accuracy": 87.3},
   ];
 
-  final mockWpmData = [100, 105, 110, 108, 115];
+  List<int> _wpmData = [];
+List<String> _wpmDates = [];
   final mockComprehensionScores = [70, 75, 78, 82, 85];
   final mockGrammarScores = [60, 65, 68, 72, 75];
   final mockSpellingScores = [80, 82, 84, 86, 88];
   final mockVocabularyScores = [70, 74, 77, 80, 83];
+   final mockDates = ["06-25", "06-26", "06-27", "06-28", "06-29"];
 
-  final mockDates = ["06-25", "06-26", "06-27", "06-28", "06-29"];
+ 
 
   final levelProgression = [
     {"date": "2025-06-01", "category": "Spelling", "level": "A2"},
@@ -43,22 +48,56 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     "totalTimeMinutes": 89
   };
 
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
-      vsync: this,
-    );
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
-    _animationController.forward();
+Future<void> _fetchWpmDataFromFirestore() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
+
+  final snapshot = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.uid)
+      .collection('progress')
+      .where('activityName', isEqualTo: 'Story Snippets')
+      .orderBy('timestamp', descending: false)
+      .limit(10)
+      .get();
+
+  List<int> wpmList = [];
+  List<String> dateList = [];
+
+  for (var doc in snapshot.docs) {
+    final data = doc.data();
+    if (data.containsKey('wpm')) {
+      double wpm = (data['wpm'] as num).toDouble();
+      Timestamp timestamp = data['timestamp'] as Timestamp;
+      DateTime date = timestamp.toDate();
+      wpmList.add(wpm.round());
+      dateList.add("${date.month}-${date.day.toString().padLeft(2, '0')}");
+    }
   }
+
+  setState(() {
+    _wpmData = wpmList;
+    _wpmDates = dateList;
+  });
+}
+
+  @override
+void initState() {
+  super.initState();
+  _animationController = AnimationController(
+    duration: const Duration(milliseconds: 1500),
+    vsync: this,
+  );
+  _fadeAnimation = Tween<double>(
+    begin: 0.0,
+    end: 1.0,
+  ).animate(CurvedAnimation(
+    parent: _animationController,
+    curve: Curves.easeInOut,
+  ));
+  _animationController.forward();
+  _fetchWpmDataFromFirestore(); // 👈 add this
+}
 
   @override
   void dispose() {
@@ -718,13 +757,15 @@ class _ProgressReportPageState extends State<ProgressReportPage>
               Colors.blue,
               Icons.record_voice_over,
             ),
-            buildEnhancedLineChart(
-              'Reading Speed (WPM)',
-              mockWpmData,
-              mockDates,
-              Colors.green,
-              Icons.speed,
-            ),
+           if (_wpmData.isNotEmpty)
+  buildEnhancedLineChart(
+    'Reading Speed (WPM)',
+    _wpmData,
+    _wpmDates,
+    Colors.green,
+    Icons.speed,
+  ),
+
             buildEnhancedLineChart(
               'Comprehension Score (%)',
               mockComprehensionScores,
