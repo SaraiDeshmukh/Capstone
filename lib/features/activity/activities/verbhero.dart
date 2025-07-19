@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'data/model/cefr_data.dart';
-import 'core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
 
 class VerbHeroPage extends StatefulWidget {
   const VerbHeroPage({super.key});
@@ -10,7 +10,8 @@ class VerbHeroPage extends StatefulWidget {
   State<VerbHeroPage> createState() => _VerbHeroPageState();
 }
 
-class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderStateMixin {
+class _VerbHeroPageState extends State<VerbHeroPage>
+    with SingleTickerProviderStateMixin {
   final List<String> cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   String _currentLevel = UserSession.cefrLevel;
 
@@ -43,7 +44,9 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
   }
 
   void _loadQuestions() {
-    final pool = verbHeroQuestions.where((q) => q.level == _currentLevel).toList()..shuffle();
+    final pool =
+        verbHeroQuestions.where((q) => q.level == _currentLevel).toList()
+          ..shuffle();
     _questions = pool.take(10).toList();
     _currentIndex = 0;
     _score = 0;
@@ -99,8 +102,9 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
   void _levelUp() {
     final idx = cefrLevels.indexOf(_currentLevel);
     if (idx < cefrLevels.length - 1) {
-      setState(() {
+      setState(() async {
         _currentLevel = cefrLevels[idx + 1];
+        await UserSession.setCefrLevel(_currentLevel);
         UserSession.cefrLevel = _currentLevel;
         _showLevelUp = false;
       });
@@ -114,7 +118,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('🎉 Level Up! ($_currentLevel)', style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
+          title: Text(
+            '🎉 Level Up! ($_currentLevel)',
+            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
@@ -128,11 +135,20 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const Text(
+                  "Awesome work!",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 12),
-                Text("You've advanced to level $_currentLevel!", style: const TextStyle(fontSize: 18)),
+                Text(
+                  "You've advanced to level $_currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                ),
                 const SizedBox(height: 20),
-                ElevatedButton(onPressed: _levelUp, child: const Text("Continue")),
+                ElevatedButton(
+                  onPressed: _levelUp,
+                  child: const Text("Continue"),
+                ),
               ],
             ),
           ),
@@ -144,7 +160,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text("Verb Hero ($_currentLevel)", style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
+          title: Text(
+            "Verb Hero ($_currentLevel)",
+            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
@@ -158,7 +177,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text("Welcome to Verb Hero!", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                const Text(
+                  "Welcome to Verb Hero!",
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Read the sentence carefully. Choose the correct verb form to complete it.\n\nGet 10 right in a row to level up!',
@@ -183,7 +205,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Verb Hero ($_currentLevel)', style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Verb Hero ($_currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
       ),
       body: Center(
@@ -261,7 +286,10 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
                 const SizedBox(height: 30),
                 Text(
                   'Score: $_score |  Streak: $_correctInARow',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -271,4 +299,3 @@ class _VerbHeroPageState extends State<VerbHeroPage> with SingleTickerProviderSt
     );
   }
 }
-

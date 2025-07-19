@@ -10,7 +10,7 @@ import 'features/assessment/pages/assessmentpage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'features/activity/pages/activitiespage.dart';
 import 'features/dashboard/pages/dashboard.dart';
-import 'wordoftheday.dart';
+import 'features/activity/activities/wordoftheday.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

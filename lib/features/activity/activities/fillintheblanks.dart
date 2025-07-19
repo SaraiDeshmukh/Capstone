@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'dart:math';
-import 'data/model/cefr_data.dart';
+import '../../../data/model/cefr_data.dart';
 
 class SpellingGamePage extends StatefulWidget {
   final String initialLevel;
@@ -145,8 +145,10 @@ class _SpellingGamePageState extends State<SpellingGamePage>
               children: [
                 const Text("🎉 Awesome work!", style: TextStyle(fontSize: 22)),
                 const SizedBox(height: 12),
-                Text("You've advanced to level $currentLevel!",
-                    style: const TextStyle(fontSize: 18)),
+                Text(
+                  "You've advanced to level $currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -205,8 +207,10 @@ class _SpellingGamePageState extends State<SpellingGamePage>
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Fill in the blanks (Level $currentLevel)',
-            style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Fill in the blanks (Level $currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
@@ -237,8 +241,9 @@ class _SpellingGamePageState extends State<SpellingGamePage>
                       enabled: inputEnabled,
                       onChanged: (val) => setState(() => userInput = val),
                       textAlign: TextAlign.center,
-                      decoration:
-                          const InputDecoration(hintText: 'Type your answer'),
+                      decoration: const InputDecoration(
+                        hintText: 'Type your answer',
+                      ),
                     ),
                   ],
                 ),

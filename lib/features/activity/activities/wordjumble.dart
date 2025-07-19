@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
-import 'data/model/cefr_data.dart';
-import 'core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
 
 class WordJumbleExpandedPage extends StatefulWidget {
   const WordJumbleExpandedPage({super.key});
@@ -68,7 +68,8 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   }
 
   void loadNewTask() {
-    final available = jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
+    final available =
+        jumbleTasks.where((j) => j.level == currentLevel).toList()..shuffle();
     final task = available.first;
 
     setState(() {
@@ -116,8 +117,9 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
     final levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
     int currentIndex = levels.indexOf(currentLevel);
     if (currentIndex < levels.length - 1) {
-      setState(() {
+      setState(() async {
         currentLevel = levels[currentIndex + 1];
+        await UserSession.setCefrLevel(currentLevel);
         UserSession.cefrLevel = currentLevel;
         score = 0;
         streak = 0;
@@ -147,7 +149,10 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('Word Jumble ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+          title: Text(
+            'Word Jumble ($currentLevel)',
+            style: GoogleFonts.leagueSpartan(),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
@@ -202,8 +207,10 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
               children: [
                 const Text("🎉 Awesome work!", style: TextStyle(fontSize: 22)),
                 const SizedBox(height: 12),
-                Text("You've advanced to level $currentLevel!",
-                    style: const TextStyle(fontSize: 18)),
+                Text(
+                  "You've advanced to level $currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -220,12 +227,16 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
       );
     }
 
-    final availableWords = currentWords.where((w) => !_usedWords.contains(w)).toList();
+    final availableWords =
+        currentWords.where((w) => !_usedWords.contains(w)).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Word Jumble ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Word Jumble ($currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
@@ -243,96 +254,141 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
                 ),
                 child: Column(
                   children: [
-                    Text('⏱ Time Left: $_timeLeft seconds',
-                        style: Theme.of(context).textTheme.bodyLarge),
+                    Text(
+                      '⏱ Time Left: $_timeLeft seconds',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
                     const SizedBox(height: 20),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       alignment: WrapAlignment.center,
-                      children: availableWords.map((word) {
-                        return Draggable<String>(
-                          data: word,
-                          feedback: Material(
-                            color: Colors.transparent,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color.fromARGB(255, 75, 224, 209),
-                                border: Border.all(color: Colors.black),
-                                borderRadius: BorderRadius.circular(8),
+                      children:
+                          availableWords.map((word) {
+                            return Draggable<String>(
+                              data: word,
+                              feedback: Material(
+                                color: Colors.transparent,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color.fromARGB(
+                                      255,
+                                      75,
+                                      224,
+                                      209,
+                                    ),
+                                    border: Border.all(color: Colors.black),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    word,
+                                    style: const TextStyle(color: Colors.black),
+                                  ),
+                                ),
                               ),
-                              child: Text(word, style: const TextStyle(color: Colors.black)),
-                            ),
-                          ),
-                          childWhenDragging: Opacity(
-                            opacity: 0.3,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                 color: const Color.fromARGB(255, 75, 224, 209),
-                                border: Border.all(color: Colors.black),
-                                borderRadius: BorderRadius.circular(8),
+                              childWhenDragging: Opacity(
+                                opacity: 0.3,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color.fromARGB(
+                                      255,
+                                      75,
+                                      224,
+                                      209,
+                                    ),
+                                    border: Border.all(color: Colors.black),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    word,
+                                    style: const TextStyle(color: Colors.black),
+                                  ),
+                                ),
                               ),
-                              child: Text(word, style: const TextStyle(color: Colors.black)),
-                            ),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                               color: const Color.fromARGB(255, 75, 224, 209),
-                              border: Border.all(color: Colors.black),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(word, style: const TextStyle(color: Colors.black)),
-                          ),
-                        );
-                      }).toList(),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color.fromARGB(
+                                    255,
+                                    75,
+                                    224,
+                                    209,
+                                  ),
+                                  border: Border.all(color: Colors.black),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  word,
+                                  style: const TextStyle(color: Colors.black),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 24),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       alignment: WrapAlignment.center,
-                      children: List.generate(
-                        originalOrder.length,
-                        (index) {
-                          final word = index < selectedWords.length ? selectedWords[index] : '';
-                          return DragTarget<String>(
-                            builder: (context, candidateData, rejectedData) {
-                              return GestureDetector(
-                                onTap: () {
-                                  if (word.isNotEmpty) {
-                                    setState(() {
-                                      _usedWords.remove(word);
-                                      selectedWords.removeAt(index);
-                                    });
-                                  }
-                                },
-                                child: Container(
-                                  width: 100,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: word.isNotEmpty ? Color.fromARGB(255, 75, 224, 209) : Colors.white,
-                                    border: Border.all(color: Colors.black, width: 2),
-                                    borderRadius: BorderRadius.circular(8),
+                      children: List.generate(originalOrder.length, (index) {
+                        final word =
+                            index < selectedWords.length
+                                ? selectedWords[index]
+                                : '';
+                        return DragTarget<String>(
+                          builder: (context, candidateData, rejectedData) {
+                            return GestureDetector(
+                              onTap: () {
+                                if (word.isNotEmpty) {
+                                  setState(() {
+                                    _usedWords.remove(word);
+                                    selectedWords.removeAt(index);
+                                  });
+                                }
+                              },
+                              child: Container(
+                                width: 100,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color:
+                                      word.isNotEmpty
+                                          ? Color.fromARGB(255, 75, 224, 209)
+                                          : Colors.white,
+                                  border: Border.all(
+                                    color: Colors.black,
+                                    width: 2,
                                   ),
-                                  alignment: Alignment.center,
-                                  child: Text(word, style: const TextStyle(color: Colors.black)),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                              );
-                            },
-                            onAcceptWithDetails: (details) {
-                              if (selectedWords.length < originalOrder.length) {
-                                setState(() {
-                                  selectedWords.add(details.data);
-                                  _usedWords.add(details.data);
-                                });
-                              }
-                            },
-                          );
-                        },
-                      ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  word,
+                                  style: const TextStyle(color: Colors.black),
+                                ),
+                              ),
+                            );
+                          },
+                          onAcceptWithDetails: (details) {
+                            if (selectedWords.length < originalOrder.length) {
+                              setState(() {
+                                selectedWords.add(details.data);
+                                _usedWords.add(details.data);
+                              });
+                            }
+                          },
+                        );
+                      }),
                     ),
                   ],
                 ),
@@ -383,4 +439,3 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
     );
   }
 }
-

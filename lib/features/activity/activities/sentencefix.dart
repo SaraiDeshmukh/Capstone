@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
-import 'data/model/cefr_data.dart';
-import 'core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 
@@ -81,10 +81,10 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       editedWords = editedWords.where((word) => word.isNotEmpty).toList();
       _userWords.insertAll(_selectedWordIndex!, editedWords);
     }
-    
+
     final correctWords = _questions[_currentIndex].correct.split(' ');
     final isCorrect = const ListEquality().equals(_userWords, correctWords);
-    
+
     setState(() {
       _hasSubmitted = true;
       _wasCorrect = isCorrect;
@@ -142,18 +142,20 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   void _levelUp() {
     final idx = cefrLevels.indexOf(_currentLevel);
     if (idx < cefrLevels.length - 1) {
-      setState(() {
+      setState(() async {
         _currentLevel = cefrLevels[idx + 1];
+        await UserSession.setCefrLevel(_currentLevel);
         UserSession.cefrLevel = _currentLevel;
         _showLevelUp = false;
       });
       _loadQuestionsForLevel(_currentLevel);
     }
   }
+
   String _getNextLevel() {
-  final idx = cefrLevels.indexOf(_currentLevel);
-  return idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : _currentLevel;
-}
+    final idx = cefrLevels.indexOf(_currentLevel);
+    return idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : _currentLevel;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,12 +229,15 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text("Awesome work!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const Text(
+                  "Awesome work!",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 16),
                 Text(
-  "You've advanced to level ${_getNextLevel()}!",
-  style: const TextStyle(fontSize: 18),
-),
+                  "You've advanced to level ${_getNextLevel()}!",
+                  style: const TextStyle(fontSize: 18),
+                ),
 
                 const SizedBox(height: 30),
                 ElevatedButton(
@@ -253,7 +258,10 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Fix the Sentence ($_currentLevel)', style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Fix the Sentence ($_currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
@@ -283,29 +291,44 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                       spacing: 8,
                       children: List.generate(_userWords.length, (index) {
                         return GestureDetector(
-                          onTap: _hasSubmitted
-                              ? null
-                              : () {
-                                  // First, apply any pending changes from the previous selection
-                                  if (_selectedWordIndex != null && _selectedWordIndex != index) {
-                                    _userWords.removeAt(_selectedWordIndex!);
-                                    List<String> editedWords = _editedWord.trim().split(' ');
-                                    editedWords = editedWords.where((word) => word.isNotEmpty).toList();
-                                    _userWords.insertAll(_selectedWordIndex!, editedWords);
-                                  }
-                                  
-                                  setState(() {
-                                    _selectedWordIndex = index;
-                                    _editedWord = _userWords[index];
-                                    _editController.text = _userWords[index];
-                                  });
-                                },
+                          onTap:
+                              _hasSubmitted
+                                  ? null
+                                  : () {
+                                    // First, apply any pending changes from the previous selection
+                                    if (_selectedWordIndex != null &&
+                                        _selectedWordIndex != index) {
+                                      _userWords.removeAt(_selectedWordIndex!);
+                                      List<String> editedWords = _editedWord
+                                          .trim()
+                                          .split(' ');
+                                      editedWords =
+                                          editedWords
+                                              .where((word) => word.isNotEmpty)
+                                              .toList();
+                                      _userWords.insertAll(
+                                        _selectedWordIndex!,
+                                        editedWords,
+                                      );
+                                    }
+
+                                    setState(() {
+                                      _selectedWordIndex = index;
+                                      _editedWord = _userWords[index];
+                                      _editController.text = _userWords[index];
+                                    });
+                                  },
                           child: Chip(
                             label: Text(
-                              index == _selectedWordIndex ? _editedWord : _userWords[index],
+                              index == _selectedWordIndex
+                                  ? _editedWord
+                                  : _userWords[index],
                               style: const TextStyle(fontSize: 18),
                             ),
-                            backgroundColor: index == _selectedWordIndex ? Colors.tealAccent : Colors.grey[200],
+                            backgroundColor:
+                                index == _selectedWordIndex
+                                    ? Colors.tealAccent
+                                    : Colors.grey[200],
                           ),
                         );
                       }),
@@ -338,7 +361,8 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                                 scale: 1.0 + (_iconController.value * 0.5),
                                 child: Icon(
                                   _wasCorrect ? Icons.star : Icons.cancel,
-                                  color: _wasCorrect ? Colors.yellow : Colors.red,
+                                  color:
+                                      _wasCorrect ? Colors.yellow : Colors.red,
                                   size: 48,
                                 ),
                               );
@@ -394,14 +418,13 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
                 ],
               ),
             const SizedBox(height: 24),
-            Text('Score: $_score | Streak: $_correctInARow', style: const TextStyle(fontSize: 16)),
-          
+            Text(
+              'Score: $_score | Streak: $_correctInARow',
+              style: const TextStyle(fontSize: 16),
+            ),
           ],
         ),
       ),
     );
   }
 }
-
-
-

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'data/model/cefr_data.dart';
-import 'core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
 
 class JumbledSpellingPage extends StatefulWidget {
   const JumbledSpellingPage({super.key});
@@ -103,8 +103,10 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
     final idx = cefrLevels.indexOf(currentLevel);
     if (idx < cefrLevels.length - 1) {
       final newLevel = cefrLevels[idx + 1];
-      setState(() {
+      setState(() async {
         currentLevel = newLevel;
+        await UserSession.setCefrLevel(newLevel);
+
         UserSession.cefrLevel = newLevel;
         correctInARow = 0;
         showLevelUp = false;
@@ -137,13 +139,15 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
               children: [
                 const Text("🎉 Great job!", style: TextStyle(fontSize: 22)),
                 const SizedBox(height: 12),
-                Text("You've advanced to level $currentLevel!",
-                    style: const TextStyle(fontSize: 18)),
+                Text(
+                  "You've advanced to level $currentLevel!",
+                  style: const TextStyle(fontSize: 18),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _handleLevelUp,
                   child: const Text("Continue"),
-                )
+                ),
               ],
             ),
           ),
@@ -155,8 +159,10 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('Jumbled Spelling ($currentLevel)',
-              style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
+          title: Text(
+            'Jumbled Spelling ($currentLevel)',
+            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
@@ -199,8 +205,10 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Jumbled Spelling ($currentLevel)',
-            style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Jumbled Spelling ($currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
@@ -221,10 +229,14 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                Text(task.prompt,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center),
+                Text(
+                  task.prompt,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 20),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -236,16 +248,17 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
                       },
                       builder: (context, _, __) {
                         return GestureDetector(
-                          onTap: () =>
-                              setState(() => placedLetters[index] = null),
+                          onTap:
+                              () => setState(() => placedLetters[index] = null),
                           child: Container(
                             width: 40,
                             height: 40,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: placedLetters[index] != null
-                                  ? Colors.teal.shade100
-                                  : Colors.white,
+                              color:
+                                  placedLetters[index] != null
+                                      ? Colors.teal.shade100
+                                      : Colors.white,
                               border: Border.all(color: Colors.black),
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -263,20 +276,21 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
                 Wrap(
                   spacing: 8,
                   alignment: WrapAlignment.center,
-                  children: remainingLetters.map((letter) {
-                    return Draggable<String>(
-                      data: letter,
-                      feedback: Material(
-                        color: Colors.transparent,
-                        child: _letterTile(letter),
-                      ),
-                      childWhenDragging: Opacity(
-                        opacity: 0.4,
-                        child: _letterTile(letter),
-                      ),
-                      child: _letterTile(letter),
-                    );
-                  }).toList(),
+                  children:
+                      remainingLetters.map((letter) {
+                        return Draggable<String>(
+                          data: letter,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: _letterTile(letter),
+                          ),
+                          childWhenDragging: Opacity(
+                            opacity: 0.4,
+                            child: _letterTile(letter),
+                          ),
+                          child: _letterTile(letter),
+                        );
+                      }).toList(),
                 ),
                 const SizedBox(height: 24),
                 if (!showFeedback)
@@ -287,14 +301,15 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
                 if (showFeedback) ...[
                   AnimatedBuilder(
                     animation: _starController,
-                    builder: (context, child) => Transform.scale(
-                      scale: 1.0 + (_starController.value * 0.5),
-                      child: Icon(
-                        correct ? Icons.star : Icons.cancel,
-                        color: correct ? Colors.yellow : Colors.red,
-                        size: 48,
-                      ),
-                    ),
+                    builder:
+                        (context, child) => Transform.scale(
+                          scale: 1.0 + (_starController.value * 0.5),
+                          child: Icon(
+                            correct ? Icons.star : Icons.cancel,
+                            color: correct ? Colors.yellow : Colors.red,
+                            size: 48,
+                          ),
+                        ),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -305,7 +320,9 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
                   const SizedBox(height: 10),
                   if (!correct)
                     ElevatedButton(
-                        onPressed: _retry, child: const Text('Retry')),
+                      onPressed: _retry,
+                      child: const Text('Retry'),
+                    ),
                   const SizedBox(height: 10),
                   ElevatedButton(
                     onPressed: _nextQuestion,

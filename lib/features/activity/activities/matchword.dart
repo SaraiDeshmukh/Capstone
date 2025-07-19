@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'core/local/user_session.dart';
-import 'data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'core/local/progressmanager.dart';
+import '../../../core/local/progressmanager.dart';
 
 class MatchTheWordPage extends StatefulWidget {
   const MatchTheWordPage({super.key});
@@ -48,43 +48,42 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   }
 
   void _checkAnswer(String selected) {
-  final current = currentPool[currentIndex];
-  final isCorrect = selected == current.answer;
+    final current = currentPool[currentIndex];
+    final isCorrect = selected == current.answer;
 
-  setState(() {
-    showFeedback = true;
-    correct = isCorrect;
-    if (isCorrect) {
-      correctInARow++;
-      score++;
-      // 🔥 Log progress
-      UserProgressManager().addResult(
-        ActivityResult(
-          activityName: 'Match the Word',
-          category: SkillCategory.Spelling,
-          pointsScored: 1,
-          totalPoints: 1,
-        ),
-      );
-      if (correctInARow >= 10) {
-        _levelUp();
-        return;
+    setState(() {
+      showFeedback = true;
+      correct = isCorrect;
+      if (isCorrect) {
+        correctInARow++;
+        score++;
+        // 🔥 Log progress
+        UserProgressManager().addResult(
+          ActivityResult(
+            activityName: 'Match the Word',
+            category: SkillCategory.Spelling,
+            pointsScored: 1,
+            totalPoints: 1,
+          ),
+        );
+        if (correctInARow >= 10) {
+          _levelUp();
+          return;
+        }
+      } else {
+        correctInARow = 0;
+        // 🔥 Log wrong attempt
+        UserProgressManager().addResult(
+          ActivityResult(
+            activityName: 'Match the Word',
+            category: SkillCategory.Spelling,
+            pointsScored: 0,
+            totalPoints: 1,
+          ),
+        );
       }
-    } else {
-      correctInARow = 0;
-      // 🔥 Log wrong attempt
-      UserProgressManager().addResult(
-        ActivityResult(
-          activityName: 'Match the Word',
-          category: SkillCategory.Spelling,
-          pointsScored: 0,
-          totalPoints: 1,
-        ),
-      );
-    }
-  });
-}
-
+    });
+  }
 
   void _nextQuestion() {
     if (currentIndex < currentPool.length - 1) {
@@ -101,44 +100,58 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
     final idx = levels.indexOf(currentLevel);
     if (idx < levels.length - 1) {
       final newLevel = levels[idx + 1];
-      setState(() {
+      setState(() async {
         currentLevel = newLevel;
+        await UserSession.setCefrLevel(newLevel);
         correctInARow = 0;
         _loadQuestions();
       });
 
       showDialog(
         context: context,
-        builder: (context) => Scaffold(
-          backgroundColor: const Color(0xFFA0E7E5),
-          appBar: AppBar(
-            title: Text("Level Up! ($newLevel)", style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
-            backgroundColor: const Color(0xFFC77DFF),
-          ),
-          body: Center(
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              margin: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.pink.shade100,
-                borderRadius: BorderRadius.circular(12),
+        builder:
+            (context) => Scaffold(
+              backgroundColor: const Color(0xFFA0E7E5),
+              appBar: AppBar(
+                title: Text(
+                  "Level Up! ($newLevel)",
+                  style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: const Color(0xFFC77DFF),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text("🎉 Great job!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  Text("You've advanced to level $newLevel.", style: const TextStyle(fontSize: 18)),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text("Continue"),
+              body: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  margin: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.pink.shade100,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        "🎉 Great job!",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        "You've advanced to level $newLevel.",
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text("Continue"),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
       );
     }
   }
@@ -149,7 +162,10 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('Match the Word ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+          title: Text(
+            'Match the Word ($currentLevel)',
+            style: GoogleFonts.leagueSpartan(),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
         ),
         body: Center(
@@ -172,7 +188,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
                 ElevatedButton(
                   onPressed: () => setState(() => showIntro = false),
                   child: const Text('Start Activity'),
-                )
+                ),
               ],
             ),
           ),
@@ -188,7 +204,10 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Match the Word ($currentLevel)', style: GoogleFonts.leagueSpartan()),
+        title: Text(
+          'Match the Word ($currentLevel)',
+          style: GoogleFonts.leagueSpartan(),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
       ),
       body: Center(
@@ -215,13 +234,15 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
                 ),
                 const SizedBox(height: 16),
                 if (!showFeedback)
-                  ...shuffled.map((opt) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: ElevatedButton(
-                          onPressed: () => _checkAnswer(opt),
-                          child: Text(opt, style: const TextStyle(fontSize: 18)),
-                        ),
-                      )),
+                  ...shuffled.map(
+                    (opt) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: ElevatedButton(
+                        onPressed: () => _checkAnswer(opt),
+                        child: Text(opt, style: const TextStyle(fontSize: 18)),
+                      ),
+                    ),
+                  ),
                 if (showFeedback) ...[
                   Icon(
                     correct ? Icons.star : Icons.cancel,
@@ -240,9 +261,10 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
                     children: [
                       if (!correct)
                         ElevatedButton(
-                          onPressed: () => setState(() {
-                            showFeedback = false;
-                          }),
+                          onPressed:
+                              () => setState(() {
+                                showFeedback = false;
+                              }),
                           child: const Text('Retry'),
                         ),
                       if (!correct) const SizedBox(width: 12),

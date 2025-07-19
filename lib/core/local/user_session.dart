@@ -14,6 +14,7 @@ class UserSession with ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final auth = FirebaseAuth.instance.currentUser;
+
     final res =
         await FirebaseFirestore.instance
             .collection('users')
@@ -40,6 +41,12 @@ class UserSession with ChangeNotifier {
 
   static Future<void> setCefrLevel(String level) async {
     cefrLevel = level;
+    final auth = FirebaseAuth.instance.currentUser;
+
+    await FirebaseFirestore.instance.collection('users').doc(auth!.uid).update({
+      'cefrLevel': cefrLevel,
+    });
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('cefrLevel', level);
   }

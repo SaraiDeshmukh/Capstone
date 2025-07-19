@@ -3,8 +3,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math';
 import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
-import 'core/local/user_session.dart';
-import 'data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
 
 class FlashcardExplorer extends StatefulWidget {
   const FlashcardExplorer({super.key});
@@ -157,8 +157,9 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
   void _levelUp() {
     int idx = levelOrder.indexOf(currentLevel);
     if (idx < levelOrder.length - 1) {
-      setState(() {
+      setState(() async {
         currentLevel = levelOrder[idx + 1];
+        await UserSession.setCefrLevel(currentLevel);
         UserSession.cefrLevel = currentLevel;
         showLevelUp = false;
         _loadFlashcards();
@@ -191,8 +192,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('Flashcard Explorer',
-              style: GoogleFonts.leagueSpartan(color: Colors.black)),
+          title: Text(
+            'Flashcard Explorer',
+            style: GoogleFonts.leagueSpartan(color: Colors.black),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
@@ -222,8 +225,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         appBar: AppBar(
-          title: Text('🎉 Level Up!',
-              style: GoogleFonts.leagueSpartan(color: Colors.black)),
+          title: Text(
+            '🎉 Level Up!',
+            style: GoogleFonts.leagueSpartan(color: Colors.black),
+          ),
           backgroundColor: const Color(0xFFC77DFF),
           foregroundColor: Colors.black,
         ),
@@ -256,8 +261,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-        title: Text('Flashcard Explorer (Level $currentLevel)',
-            style: GoogleFonts.leagueSpartan(color: Colors.black)),
+        title: Text(
+          'Flashcard Explorer (Level $currentLevel)',
+          style: GoogleFonts.leagueSpartan(color: Colors.black),
+        ),
         backgroundColor: const Color(0xFFC77DFF),
         foregroundColor: Colors.black,
       ),
@@ -291,9 +298,10 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                 final isBackVisible = _flipController.value >= 0.5;
                 return Transform(
                   alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.001)
-                    ..rotateY(math.pi * _flipController.value),
+                  transform:
+                      Matrix4.identity()
+                        ..setEntry(3, 2, 0.001)
+                        ..rotateY(math.pi * _flipController.value),
                   child: Container(
                     width: 300,
                     height: 180,
@@ -307,38 +315,39 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
-                        child: isBackVisible
-                            ? Transform(
-                                alignment: Alignment.center,
-                                transform: Matrix4.rotationY(math.pi),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      card.definition,
-                                      style: const TextStyle(fontSize: 18),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Example: ${card.example}',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontStyle: FontStyle.italic,
+                        child:
+                            isBackVisible
+                                ? Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.rotationY(math.pi),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        card.definition,
+                                        style: const TextStyle(fontSize: 18),
+                                        textAlign: TextAlign.center,
                                       ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Example: ${card.example}',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                                : Text(
+                                  card.word,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
-                              )
-                            : Text(
-                                card.word,
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
                       ),
                     ),
                   ),
@@ -348,8 +357,9 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
           ),
           const SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed: () => _speak(
-                "${card.word}. ${card.definition}. ${card.example}"),
+            onPressed:
+                () =>
+                    _speak("${card.word}. ${card.definition}. ${card.example}"),
             icon: const Icon(Icons.volume_up),
             label: const Text("Hear the word"),
           ),
@@ -362,10 +372,7 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
                 child: const Text('Previous'),
               ),
               const SizedBox(width: 16),
-              ElevatedButton(
-                onPressed: _nextCard,
-                child: const Text('Next'),
-              ),
+              ElevatedButton(onPressed: _nextCard, child: const Text('Next')),
             ],
           ),
         ],
@@ -443,5 +450,3 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
     );
   }
 }
-
-

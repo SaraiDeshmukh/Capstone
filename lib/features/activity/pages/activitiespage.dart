@@ -1,20 +1,20 @@
-import 'package:first_app/wordoftheday.dart';
+import 'package:first_app/features/activity/activities/wordoftheday.dart';
 import 'package:flutter/material.dart';
-import '../../../fillintheblanks.dart';
-import '../../../readwithme.dart';
+import '../activities/fillintheblanks.dart';
+import '../activities/readwithme.dart';
 import '../../../core/local/user_session.dart';
-import '../../../storysnippets.dart';
-import '../../../truefalse.dart';
-import '../../../wordjumble.dart';
-import '../../../flashcard.dart';
-import '../../../synonymantonymitems.dart';
-import '../../../verbhero.dart';
-import '../../../jumbledspelling.dart';
-import '../../../matchword.dart';
-import '../../../sentencefix.dart';
-import '../../../whatnext.dart';
-import '../../../punctuation.dart';
-import '../../../tonguetwister.dart';
+import '../activities/storysnippets.dart';
+import '../activities/truefalse.dart';
+import '../activities/wordjumble.dart';
+import '../activities/flashcard.dart';
+import '../activities/synonymantonymitems.dart';
+import '../activities/verbhero.dart';
+import '../activities/jumbledspelling.dart';
+import '../activities/matchword.dart';
+import '../activities/sentencefix.dart';
+import '../activities/whatnext.dart';
+import '../activities/punctuation.dart';
+import '../activities/tonguetwister.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ActivitiesPage extends StatelessWidget {
@@ -168,12 +168,13 @@ class ActivitiesPage extends StatelessWidget {
             'Drag letters into correct order.',
             icon: Icons.shuffle,
             color: const Color(0xFFD1C4E9),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const JumbledSpellingPage(),
-              ),
-            ),
+            onTap:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const JumbledSpellingPage(),
+                  ),
+                ),
           ),
           const SizedBox(height: 16),
           _sectionTitle('🧩 Grammar + Sentence Order'),
@@ -274,32 +275,32 @@ class ActivitiesPage extends StatelessWidget {
   }
 
   Widget _sectionTitle(String title) => Container(
-        margin: const EdgeInsets.only(top: 8, bottom: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFC77DFF), Color(0xFF9B59B6)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    margin: const EdgeInsets.only(top: 8, bottom: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFC77DFF), Color(0xFF9B59B6)],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ),
+      borderRadius: BorderRadius.circular(25),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.1),
+          blurRadius: 8,
+          offset: const Offset(0, 4),
         ),
-        child: Text(
-          title,
-          style: GoogleFonts.leagueSpartan(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
-        ),
-      );
+      ],
+    ),
+    child: Text(
+      title,
+      style: GoogleFonts.leagueSpartan(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Colors.black,
+      ),
+    ),
+  );
 
   Widget _activityCard(
     BuildContext context,
@@ -311,7 +312,7 @@ class ActivitiesPage extends StatelessWidget {
   }) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration( 
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -337,11 +338,7 @@ class ActivitiesPage extends StatelessWidget {
                       color: Colors.white.withOpacity(0.3),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      icon,
-                      color: Colors.white,
-                      size: 28,
-                    ),
+                    child: Icon(icon, color: Colors.white, size: 28),
                   ),
                   const SizedBox(width: 16),
                 ],
@@ -362,7 +359,12 @@ class ActivitiesPage extends StatelessWidget {
                         subtitle,
                         style: TextStyle(
                           fontSize: 14,
-                          color: const Color.fromARGB(255, 71, 71, 71).withOpacity(0.9),
+                          color: const Color.fromARGB(
+                            255,
+                            71,
+                            71,
+                            71,
+                          ).withOpacity(0.9),
                         ),
                       ),
                     ],

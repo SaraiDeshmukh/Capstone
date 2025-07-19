@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
-import 'core/local/user_session.dart';
-import 'data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
+import '../../../data/model/cefr_data.dart';
 
 class SynAntMatchPage extends StatefulWidget {
   const SynAntMatchPage({super.key});
@@ -89,21 +89,21 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     });
   }
 
- void _nextQuestion() {
-  setState(() {
-    _hasAnswered = false;
-    _feedback = '';
-    _wasCorrect = false;
+  void _nextQuestion() {
+    setState(() {
+      _hasAnswered = false;
+      _feedback = '';
+      _wasCorrect = false;
 
-    if (_currentIndex < _questions.length - 1) {
-      _currentIndex++;
-    } else {
-      // Reshuffle the same 10 questions and continue
-      _questions.shuffle();
-      _currentIndex = 0;
-    }
-  });
-}
+      if (_currentIndex < _questions.length - 1) {
+        _currentIndex++;
+      } else {
+        // Reshuffle the same 10 questions and continue
+        _questions.shuffle();
+        _currentIndex = 0;
+      }
+    });
+  }
 
   void _retryQuestion() {
     setState(() {
@@ -116,8 +116,9 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
   void _levelUp() {
     final idx = cefrLevels.indexOf(_currentLevel);
     if (idx < cefrLevels.length - 1) {
-      setState(() {
+      setState(() async {
         _currentLevel = cefrLevels[idx + 1];
+        await UserSession.setCefrLevel(_currentLevel);
         UserSession.cefrLevel = _currentLevel;
         _showLevelUp = false;
       });
@@ -129,9 +130,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     return Container(
       padding: const EdgeInsets.all(24),
       margin: const EdgeInsets.all(16),
-      constraints: const BoxConstraints(
-        maxWidth: 400,
-      ),
+      constraints: const BoxConstraints(maxWidth: 400),
       decoration: BoxDecoration(
         color: const Color(0xFFFFD6E8),
         borderRadius: BorderRadius.circular(24),
@@ -277,14 +276,18 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
               Text(
                 'Pick the ${question.type}',
                 style: const TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w600),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 'Word: ${question.word}',
                 style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold),
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
