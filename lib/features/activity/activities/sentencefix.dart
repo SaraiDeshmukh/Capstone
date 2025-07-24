@@ -4,6 +4,7 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
+import '../../../core/local/progresslogger.dart'; 
 
 class FixTheSentencePage extends StatefulWidget {
   const FixTheSentencePage({super.key});
@@ -19,6 +20,7 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   List<FixSentenceItem> _questions = [];
   int _currentIndex = 0;
   int _score = 0;
+  int totalAttempts = 0; // NEW
   int _correctInARow = 0;
   bool _showIntro = true;
   bool _showLevelUp = false;
@@ -74,7 +76,7 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   }
 
   void _checkAnswer() {
-    // First, apply any pending changes from the current selection
+    totalAttempts++; // ✅ Count every submission
     if (_selectedWordIndex != null) {
       _userWords.removeAt(_selectedWordIndex!);
       List<String> editedWords = _editedWord.trim().split(' ');
@@ -139,18 +141,33 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
     });
   }
 
-  void _levelUp() {
-    final idx = cefrLevels.indexOf(_currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      setState(() async {
-        _currentLevel = cefrLevels[idx + 1];
-        await UserSession.setCefrLevel(_currentLevel);
-        UserSession.cefrLevel = _currentLevel;
-        _showLevelUp = false;
-      });
+void _levelUp() {
+  final idx = cefrLevels.indexOf(_currentLevel);
+  if (idx < cefrLevels.length - 1) {
+    final nextLevel = cefrLevels[idx + 1];
+
+    setState(() async {
+      // ✅ Log before level changes
+      await logActivityProgress(
+        activity: 'Fix the Sentence',
+        category: 'Grammar',
+        wpm: 0,
+        correct: _score,
+        total: totalAttempts,
+        level: _currentLevel,
+      );
+
+      _currentLevel = nextLevel;
+      await UserSession.setCefrLevel(nextLevel);
+      UserSession.cefrLevel = nextLevel;
+
+      totalAttempts = 0; // Reset for new level
+      _showLevelUp = false;
       _loadQuestionsForLevel(_currentLevel);
-    }
+    });
   }
+}
+
 
   String _getNextLevel() {
     final idx = cefrLevels.indexOf(_currentLevel);

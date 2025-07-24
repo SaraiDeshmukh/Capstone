@@ -5,6 +5,10 @@ import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import 'package:lottie/lottie.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class StorySnippetsPage extends StatefulWidget {
   const StorySnippetsPage({super.key});
@@ -12,6 +16,11 @@ class StorySnippetsPage extends StatefulWidget {
   @override
   State<StorySnippetsPage> createState() => _StorySnippetsPageState();
 }
+DateTime? _startTime;
+DateTime? _endTime;
+int totalAttempts = 0; // NEW: to count total questions attempted
+
+
 
 class _StorySnippetsPageState extends State<StorySnippetsPage>
     with SingleTickerProviderStateMixin {
@@ -37,10 +46,19 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
 
   late AnimationController _iconController;
 
+
   final Map<String, List<CEFRActivity>> storiesByLevel = {
     for (var level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
       level: cefrActivities.where((a) => a.level == level).toList(),
   };
+
+  int _calculateWPM() {
+  if (_startTime == null || _endTime == null || _spokenAnswer.trim().isEmpty) return 0;
+  final durationInMinutes = _endTime!.difference(_startTime!).inSeconds / 60.0;
+  final wordCount = _spokenAnswer.trim().split(RegExp(r'\s+')).length;
+  return durationInMinutes > 0 ? (wordCount / durationInMinutes).round() : 0;
+}
+
 
   @override
   void initState() {
@@ -84,6 +102,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
       onError: (error) => print('Error: $error'),
     );
     if (available) {
+      _startTime = DateTime.now();
       _speech.listen(
         onResult: (val) {
           setState(() {
@@ -95,52 +114,56 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _stopListening() {
-    _speech.stop();
-    setState(() => _isListening = false);
-    _evaluate();
+  _speech.stop();
+  setState(() => _isListening = false);
+  _endTime = DateTime.now(); // NEW: set end time before evaluation
+  _evaluate();
   }
 
   void _evaluate() {
-    final originalWords =
-        currentStories[_currentIndex].expectedKeywords
-            .map((k) => k.toLowerCase())
-            .toList();
-    final spokenWords = _spokenAnswer
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\w\s]'), ' ')
-        .split(' ');
+  final originalWords = currentStories[_currentIndex]
+      .expectedKeywords
+      .map((k) => k.toLowerCase())
+      .toList();
+  final spokenWords = _spokenAnswer
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\w\s]'), ' ')
+      .split(' ');
 
-    int matchCount = 0;
-    for (final word in originalWords) {
-      if (spokenWords.contains(word)) matchCount++;
-    }
-
-    setState(() {
-      _wasCorrect = matchCount > 0;
-      _hasAnswered = true;
-
-      if (_wasCorrect) {
-        score++;
-        correctStreak++;
-        _feedback = 'Great job! You answered correctly!';
-        _iconController.forward(from: 0);
-
-        if (correctStreak >= 10 && levelIndex < levels.length - 1) {
-          _showConfetti = true;
-          Future.delayed(const Duration(seconds: 3), () {
-            setState(() {
-              _showConfetti = false;
-              _showLevelUp = true;
-            });
-          });
-        }
-      } else {
-        correctStreak = 0;
-        _feedback = 'Oops! Try answering again in full sentences.';
-        _iconController.forward(from: 0);
-      }
-    });
+  int matchCount = 0;
+  for (final word in originalWords) {
+    if (spokenWords.contains(word)) matchCount++;
   }
+
+  totalAttempts++; // NEW: Count every answered question
+
+  setState(() {
+    _wasCorrect = matchCount > 0;
+    _hasAnswered = true;
+
+    if (_wasCorrect) {
+      score++;
+      correctStreak++;
+      _feedback = 'Great job! You answered correctly!';
+      _iconController.forward(from: 0);
+
+      if (correctStreak >= 10 && levelIndex < levels.length - 1) {
+        _showConfetti = true;
+        Future.delayed(const Duration(seconds: 3), () {
+          setState(() {
+            _showConfetti = false;
+            _showLevelUp = true;
+          });
+        });
+      }
+    } else {
+      correctStreak = 0;
+      _feedback = 'Oops! Try answering again in full sentences.';
+      _iconController.forward(from: 0);
+    }
+  });
+}
+
 
   void _nextStory() {
     setState(() {
@@ -159,17 +182,35 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _levelUp() {
-    if (levelIndex < levels.length - 1) {
-      setState(() async {
-        levelIndex++;
-        UserSession.cefrLevel = levels[levelIndex];
-        await UserSession.setCefrLevel(levels[levelIndex]);
+  if (levelIndex < levels.length - 1) {
+    final wpm = _calculateWPM(); // NEW: calculate WPM
 
-        _showLevelUp = false;
-        _loadStoriesForLevel();
-      });
-    }
+    setState(() async {
+      levelIndex++;
+      UserSession.cefrLevel = levels[levelIndex];
+
+      // Log progress to Firestore with actual data
+      await logActivityProgress(
+  activity: 'Story Snippets',
+  category: 'Comprehension',
+  wpm: wpm,
+  correct: score,
+  total: totalAttempts,
+  level: levels[levelIndex],
+);
+
+      await UserSession.setCefrLevel(levels[levelIndex]);
+
+      // Reset for new level
+      score = 0;
+      correctStreak = 0;
+      totalAttempts = 0;
+      _showLevelUp = false;
+      _loadStoriesForLevel();
+    });
   }
+}
+
 
   Widget _buildPinkCard({required Widget child}) {
     return Container(

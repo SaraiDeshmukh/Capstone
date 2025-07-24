@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class WordJumbleExpandedPage extends StatefulWidget {
   const WordJumbleExpandedPage({super.key});
@@ -29,6 +31,7 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
   bool showConfetti = false;
   Timer? _timer;
   int _timeLeft = 30;
+  int totalAttempts = 0; // NEW: to count total questions attempted
   bool _hasSubmitted = false;
   late AnimationController _iconController;
 
@@ -85,49 +88,68 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
     startTimer();
   }
 
-  void checkAnswer() {
-    _timer?.cancel();
-    bool correct = listEquals(selectedWords, originalOrder);
-    setState(() {
-      isCorrect = correct;
-      _hasSubmitted = true;
-      feedback = correct ? 'Great job! You got it right!' : 'Try again!';
-      if (correct) {
-        score++;
-        streak++;
-        _iconController.forward(from: 0);
-        if (streak >= 10) {
-          showConfetti = true;
-          Future.delayed(const Duration(seconds: 3), () {
-            setState(() {
-              showConfetti = false;
-              showLevelUp = true;
-            });
+void checkAnswer() {
+  _timer?.cancel();
+  bool correct = listEquals(selectedWords, originalOrder);
+  totalAttempts++; // NEW: count every submission
+
+  setState(() {
+    isCorrect = correct;
+    _hasSubmitted = true;
+    feedback = correct ? 'Great job! You got it right!' : 'Try again!';
+    if (correct) {
+      score++;
+      streak++;
+      _iconController.forward(from: 0);
+      if (streak >= 10) {
+        showConfetti = true;
+        Future.delayed(const Duration(seconds: 3), () {
+          setState(() {
+            showConfetti = false;
+            showLevelUp = true;
           });
-        }
-      } else {
-        streak = 0;
-        _iconController.forward(from: 0);
+        });
       }
+    } else {
+      streak = 0;
+      _iconController.forward(from: 0);
+    }
+  });
+}
+
+
+void upgradeLevel() {
+  _timer?.cancel();
+  final levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  int currentIndex = levels.indexOf(currentLevel);
+
+  if (currentIndex < levels.length - 1) {
+    setState(() async {
+      // 🔁 Log progress BEFORE changing level
+      await logActivityProgress(
+        activity: 'Word Jumble',
+        category: 'Grammar',
+        wpm: 0, // not applicable
+        correct: score,
+        total: totalAttempts,
+        level: currentLevel,
+      );
+
+      // 🔄 Upgrade level
+      currentLevel = levels[currentIndex + 1];
+      await UserSession.setCefrLevel(currentLevel);
+      UserSession.cefrLevel = currentLevel;
+
+      // 🔄 Reset state
+      score = 0;
+      streak = 0;
+      totalAttempts = 0;
+      showLevelUp = false;
+      showIntro = true;
     });
   }
+}
 
-  void upgradeLevel() {
-    _timer?.cancel();
-    final levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-    int currentIndex = levels.indexOf(currentLevel);
-    if (currentIndex < levels.length - 1) {
-      setState(() async {
-        currentLevel = levels[currentIndex + 1];
-        await UserSession.setCefrLevel(currentLevel);
-        UserSession.cefrLevel = currentLevel;
-        score = 0;
-        streak = 0;
-        showLevelUp = false;
-        showIntro = true;
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

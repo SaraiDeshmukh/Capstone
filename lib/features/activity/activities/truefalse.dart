@@ -4,6 +4,7 @@ import 'package:lottie/lottie.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/local/progresslogger.dart';
 
 class TrueFalsePage extends StatefulWidget {
   const TrueFalsePage({super.key});
@@ -28,6 +29,8 @@ class _TrueFalsePageState extends State<TrueFalsePage>
   bool showConfetti = false;
   bool heardSentence = false;
   bool hasHeardSentence = false;
+  int totalAttempts = 0; // NEW: to count total questions attempted
+
 
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -65,6 +68,7 @@ class _TrueFalsePageState extends State<TrueFalsePage>
 
   void _handleAnswer(bool userAnswer) {
     final correct = questions[currentIndex].isTrue == userAnswer;
+      totalAttempts++; // ✅ Add this
     setState(() {
       hasAnswered = true;
       wasCorrect = correct;
@@ -102,20 +106,35 @@ class _TrueFalsePageState extends State<TrueFalsePage>
     });
   }
 
-  void _levelUp() {
-    final idx = levels.indexOf(level);
-    if (idx < levels.length - 1) {
-      final nextLevel = levels[idx + 1];
-      setState(() async {
-        level = nextLevel;
-        await UserSession.setCefrLevel(nextLevel);
+void _levelUp() {
+  final idx = levels.indexOf(level);
+  if (idx < levels.length - 1) {
+    final nextLevel = levels[idx + 1];
 
-        UserSession.cefrLevel = nextLevel;
-        _loadQuestions();
-        showLevelUpScreen = true;
-      });
-    }
+    setState(() async {
+      // ✅ Log progress BEFORE changing level
+      await logActivityProgress(
+        activity: 'True or False',
+        category: 'Comprehension',
+        wpm: 0, // Not applicable
+        correct: _score,
+        total: totalAttempts,
+        level: level,
+      );
+
+      // 🔄 Then change CEFR level
+      level = nextLevel;
+      await UserSession.setCefrLevel(nextLevel);
+      UserSession.cefrLevel = nextLevel;
+
+      // 🔄 Reset state
+      totalAttempts = 0;
+      _loadQuestions();
+      showLevelUpScreen = true;
+    });
   }
+}
+
 
   Future<void> _speak(String text) async {
     await flutterTts.setLanguage("en-IN");

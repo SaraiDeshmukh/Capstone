@@ -6,9 +6,15 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/local/progresslogger.dart'; 
+
+
 
 class ReadWithMePage extends StatefulWidget {
   const ReadWithMePage({super.key});
+
+
 
   @override
   State<ReadWithMePage> createState() => _ReadWithMePageState();
@@ -35,6 +41,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   DateTime? _endTime;
 
   late AnimationController _iconController;
+  
 
   @override
   void initState() {
@@ -124,7 +131,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
     final durationSeconds =
         _endTime?.difference(_startTime ?? DateTime.now()).inSeconds ?? 1;
     final wordCount = _spokenText.trim().split(RegExp(r'\s+')).length;
-    final wpm = (wordCount / durationSeconds) * 60;
+    final wpm = ((wordCount / durationSeconds) * 60).round();
     print('WPM: $wpm');
 
     int matchCount = 0;
@@ -171,6 +178,22 @@ class _ReadWithMePageState extends State<ReadWithMePage>
     }
     await _speech.cancel(); // 🧠 Clear backlog regardless
     _spokenText = '';
+     // ✅ Log to Firestore
+  final durationSeconds =
+      _endTime?.difference(_startTime ?? DateTime.now()).inSeconds ?? 1;
+  final wordCount = _spokenText.trim().split(RegExp(r'\s+')).length;
+  final wpm = (wordCount / durationSeconds) * 60;
+
+ await logActivityProgress(
+  activity: 'Read With Me',
+  category: 'Reading Fluency',
+  wpm: wpm.round(),
+  correct: _totalCorrect,
+  total: _index + 1,
+  level: _level,
+);
+
+
 
     setState(() {
       _spokenText = '';

@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class UserSession with ChangeNotifier {
-  static String cefrLevel = 'A1'; // Public static variable
-  static String studentName = ''; // Public static variable
+  static String cefrLevel = 'A1';
+  static String studentName = '';
   static int _score = 0;
   static int _correctInARow = 0;
+  static String? uid; //added
 
   String name = "";
 
@@ -15,37 +16,55 @@ class UserSession with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final auth = FirebaseAuth.instance.currentUser;
 
-    final res =
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(auth!.uid)
-            .get();
-    final user = res.data()!;
-    await setUserName(user['userName']);
-    await setCefrLevel(user['cefrLevel']);
+    if (auth != null) {
+      uid = auth.uid;//changed
+
+      final res = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+
+      final user = res.data();
+      if (user != null) {
+        await setUserName(user['userName'] ?? 'Learner');
+        await setCefrLevel(user['cefrLevel'] ?? 'A1'); // added
+      }
+    }
+
     cefrLevel = prefs.getString('cefrLevel') ?? 'A1';
     studentName = prefs.getString('userName') ?? 'Learner';
     name = studentName;
 
     _score = prefs.getInt('score') ?? 0;
     _correctInARow = prefs.getInt('correctInARow') ?? 0;
-    print(studentName);
+
     notifyListeners();
   }
-
-  // Removed the getter: static String get cefrLevel => cefrLevel;
 
   static String get userName => studentName;
   static int get score => _score;
   static int get correctInARow => _correctInARow;
 
+  static Future<void> setUid(String newUid) async {
+    uid = newUid;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('uid', newUid);
+  }// added this method
+
+  static Future<void> loadUid() async {
+    final prefs = await SharedPreferences.getInstance();
+    uid = prefs.getString('uid');
+  }//added this method
+
   static Future<void> setCefrLevel(String level) async {
     cefrLevel = level;
     final auth = FirebaseAuth.instance.currentUser;
 
-    await FirebaseFirestore.instance.collection('users').doc(auth!.uid).update({
-      'cefrLevel': cefrLevel,
-    });
+    if (auth != null) {
+      await FirebaseFirestore.instance.collection('users').doc(auth.uid).update({
+        'cefrLevel': cefrLevel,
+      });
+    }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('cefrLevel', level);

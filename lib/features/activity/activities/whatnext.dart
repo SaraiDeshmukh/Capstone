@@ -4,6 +4,7 @@ import 'package:lottie/lottie.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/local/progresslogger.dart';
 
 class WhatHappensNextPage extends StatefulWidget {
   const WhatHappensNextPage({super.key});
@@ -22,6 +23,7 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
   int _index = 0;
   int _correctInARow = 0;
   int _score = 0;
+  int _totalAttempts = 0; // NEW
   bool _showIntro = true;
   String _feedback = '';
   bool _hasAnswered = false;
@@ -69,30 +71,37 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
   }
 
   void _checkAnswer(String selected) {
-    final correct = _questions[_index].correct;
-    setState(() {
-      _hasAnswered = true;
-      _wasCorrect = selected == correct;
-      if (_wasCorrect) {
-        _correctInARow++;
-        _score++;
-        _feedback = 'Great job!';
-        if (_correctInARow >= 10) {
-          _showConfetti = true;
-          Future.delayed(const Duration(seconds: 3), () {
-            setState(() {
-              _showConfetti = false;
-              _showLevelUpScreen = true;
-            });
+  final correct = _questions[_index].correct;
+
+  _totalAttempts++; // NEW: count every question attempt
+
+  setState(() {
+    _hasAnswered = true;
+    _wasCorrect = selected == correct;
+
+    if (_wasCorrect) {
+      _correctInARow++;
+      _score++;
+      _feedback = 'Great job!';
+
+      if (_correctInARow >= 10) {
+        _showConfetti = true;
+        Future.delayed(const Duration(seconds: 3), () {
+          setState(() {
+            _showConfetti = false;
+            _showLevelUpScreen = true;
           });
-        }
-      } else {
-        _correctInARow = 0;
-        _feedback = 'Oops! That wasn’t quite right.';
+        });
       }
-      _iconController.forward(from: 0);
-    });
-  }
+    } else {
+      _correctInARow = 0;
+      _feedback = 'Oops! That wasn’t quite right.';
+    }
+
+    _iconController.forward(from: 0);
+  });
+}
+
 
   void _next() {
     setState(() {
@@ -102,15 +111,31 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
     });
   }
 
-  Future<void> _levelUp() async {
-    final i = cefrLevels.indexOf(_currentLevel);
-    if (i < cefrLevels.length - 1) {
-      _currentLevel = cefrLevels[i + 1];
-      await UserSession.setCefrLevel(_currentLevel);
-      UserSession.cefrLevel = _currentLevel;
-    }
-    _loadLevel();
+Future<void> _levelUp() async {
+  // Log progress BEFORE changing the level
+  await logActivityProgress(
+    activity: 'What Happens Next?',
+    category: 'Comprehension',
+    wpm: 0, // WPM not applicable
+    correct: _score,
+    total: _totalAttempts,
+    level: _currentLevel,
+  );
+
+  // Now advance the CEFR level
+  final i = cefrLevels.indexOf(_currentLevel);
+  if (i < cefrLevels.length - 1) {
+    _currentLevel = cefrLevels[i + 1];
+    await UserSession.setCefrLevel(_currentLevel);
+    UserSession.cefrLevel = _currentLevel;
   }
+
+  // Reset state
+  _score = 0;
+  _correctInARow = 0;
+  _totalAttempts = 0;
+  _loadLevel();
+}
 
   Widget _buildPinkCard({required Widget child}) {
     return Container(

@@ -12,6 +12,7 @@ class UnifiedAssessmentStepper extends StatefulWidget {
   @override
   State<UnifiedAssessmentStepper> createState() =>
       _UnifiedAssessmentStepperState();
+    
 }
 
 class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
@@ -40,6 +41,14 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
   List<String> spellingInputs = List.filled(6, '');
   List<List<String>> jumbledUserOrders = List.generate(6, (_) => []);
   List<List<String>> jumbledWords = [];
+
+  String _normalize(String text) {
+  return text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\w\s]'), '') // Removes punctuation
+      .trim();
+}
+
 
   void _clearSpeechFields() {
     // Stop any active listening
@@ -162,8 +171,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
           readingTasks[readingIndex].passage,
         );
         pronunciationScores.add(score);
-        speedScores.add(_evaluateSpeed());
-        _showFeedback(score >= 20);
+        _showFeedback(score >= 5);
         readingIndex++;
         if (readingIndex < 6) {
           // Properly clear speech fields when moving to next reading task
@@ -176,7 +184,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
             comprehensionTasks[comprehensionIndex].expectedKeywords,
           );
           comprehensionScores.add(score);
-          _showFeedback(score >= 15);
+          _showFeedback(score >= 5);
           comprehensionIndex++;
           _hasReadComprehensionText = false;
           if (comprehensionIndex < 6) {
@@ -194,7 +202,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
         final score =
             input.trim().isEmpty ? 0 : _evaluateSpelling(input, answer);
         spellingScores.add(score);
-        _showFeedback(score >= 20);
+        _showFeedback(score >= 2);
         spellingIndex++;
         if (spellingIndex < 6) {
           spellingInputs[spellingIndex] = '';
@@ -207,7 +215,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
           jumbleTasksSelected[jumbleIndex].correctOrder,
         );
         grammarScores.add(score);
-        _showFeedback(score >= 15);
+        _showFeedback(score >= 4);
         jumbleIndex++;
         if (jumbleIndex < 6) return;
       }
@@ -227,14 +235,15 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
     });
   }
 
-  Widget _buildFeedbackIcon() {
-    return _showFeedbackIcon
-        ? Positioned(
+Widget _buildFeedbackIcon() {
+  return _showFeedbackIcon
+      ? Positioned(
           top: 500,
-          child: AnimatedBuilder(
-            animation: _feedbackController,
-            builder:
-                (context, child) => Transform.scale(
+          child: Column(
+            children: [
+              AnimatedBuilder(
+                animation: _feedbackController,
+                builder: (context, child) => Transform.scale(
                   scale: 1 + (_feedbackController.value * 0.5),
                   child: Icon(
                     _lastAnswerCorrect ? Icons.star : Icons.cancel,
@@ -242,10 +251,24 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
                     size: 64,
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _lastAnswerCorrect
+                    ? 'Great job!'
+                    : 'You can try again to get a perfect score.',
+                style: TextStyle(
+                  color: _lastAnswerCorrect ? Colors.yellow[700] : Colors.red[700],
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         )
-        : const SizedBox();
-  }
+      : const SizedBox();
+}
+
 
   void _startListening() async {
     _spokenText = '';
@@ -277,57 +300,53 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
   }
 
   int _evaluatePronunciation(String passage) {
-    final spoken = _spokenText.toLowerCase().trim();
-    final target = passage.toLowerCase().trim();
-    final spokenWords = spoken.split(' ');
-    final targetWords = target.split(' ');
-    int matchCount = 0;
-    for (int i = 0; i < spokenWords.length && i < targetWords.length; i++) {
-      if (spokenWords[i] == targetWords[i]) matchCount++;
-    }
-    return ((matchCount / targetWords.length) * 40).round();
+  final spoken = _normalize(_spokenText);
+  final target = _normalize(passage);
+  final spokenWords = spoken.split(' ');
+  final targetWords = target.split(' ');
+
+  int matchCount = 0;
+  for (int i = 0; i < spokenWords.length && i < targetWords.length; i++) {
+    if (spokenWords[i] == targetWords[i]) matchCount++;
   }
 
-  int _evaluateSpeed() {
-    if (_startTime == null || _endTime == null) return 0;
-    final seconds = _endTime!.difference(_startTime!).inSeconds;
-    final wordCount = _spokenText.split(' ').length;
-    final wpm = (wordCount / seconds) * 60;
-    if (wpm >= 90) return 20;
-    if (wpm >= 70) return 17;
-    if (wpm >= 50) return 13;
-    if (wpm >= 30) return 8;
-    return 4;
-  }
+  return ((matchCount / targetWords.length) * 5).round();
+}
+
+
 
   int _evaluateComprehension(List<String> keywords) {
-    int match = 0;
-    for (var keyword in keywords) {
-      if (_comprehensionAnswer.toLowerCase().contains(keyword)) match++;
-    }
-    return (match / keywords.length * 20).round();
+  int match = 0;
+  for (var keyword in keywords) {
+    if (_comprehensionAnswer.toLowerCase().contains(keyword)) match++;
   }
+  return (match / keywords.length * 5).round(); // Max 5 points per comprehension question
+}
 
-  int _evaluateSpelling(String input, String answer) =>
-      input.toLowerCase() == answer.toLowerCase() ? 20 : 10;
 
-  int _evaluateJumble(List<String> userOrder, List<String> correctOrder) {
-    int match = 0;
-    for (int i = 0; i < correctOrder.length && i < userOrder.length; i++) {
-      if (userOrder[i] == correctOrder[i]) match++;
-    }
-    return ((match / correctOrder.length) * 20).round();
+ int _evaluateSpelling(String input, String answer) {
+  return input.toLowerCase() == answer.toLowerCase() ? 2 : 0; // Max 2 points per spelling question
+}
+
+
+ int _evaluateJumble(List<String> userOrder, List<String> correctOrder) {
+  int match = 0;
+  for (int i = 0; i < correctOrder.length && i < userOrder.length; i++) {
+    if (userOrder[i] == correctOrder[i]) match++;
   }
+  return ((match / correctOrder.length) * 4).round(); // Max 4 points per jumble question
+}
+
 
   String _mapCEFRLevel(int total) {
-    final percent = (total / 600) * 100;
-    if (percent < 40) return 'A1';
-    if (percent < 60) return 'A2';
-    if (percent < 75) return 'B1';
-    if (percent < 90) return 'B2';
-    if (percent < 100) return 'C1';
-    return 'C2';
-  } // calculating cefr here
+  if (total <= 16) return 'A1';
+  if (total <= 32) return 'A2';
+  if (total <= 48) return 'B1';
+  if (total <= 64) return 'B2';
+  if (total <= 80) return 'C1';
+  return 'C2';
+}
+ // calculating cefr here
 
   @override
   Widget build(BuildContext context) {
@@ -612,9 +631,6 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
                           "Pronunciation Total: ${pronunciationScores.fold(0, (a, b) => a + b)}",
                         ),
                         Text(
-                          "Speed Total: ${speedScores.fold(0, (a, b) => a + b)}",
-                        ),
-                        Text(
                           "Spelling Total: ${spellingScores.fold(0, (a, b) => a + b)}",
                         ),
                         Text(
@@ -625,7 +641,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          "Total Score: $total / 600",
+                          "Total Score: $total / 96",
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -839,4 +855,4 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
       ),
     );
   }
-}
+}  

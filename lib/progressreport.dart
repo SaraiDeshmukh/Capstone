@@ -22,12 +22,37 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     {"timestamp": "2025-06-29", "accuracy": 87.3},
   ];
 
-  final mockWpmData = [100, 105, 110, 108, 115];
-  final mockComprehensionScores = [70, 75, 78, 82, 85];
-  final mockGrammarScores = [60, 65, 68, 72, 75];
-  final mockSpellingScores = [80, 82, 84, 86, 88];
-  final mockVocabularyScores = [70, 74, 77, 80, 83];
+  // Multi-activity data for charts
+  final mockPronunciationActivities = {
+    'Read With Me': [78, 82, 85, 88, 84],
+    'Punctuation': [80, 83, 87, 90, 86],
+    'Tongue Twister': [85, 88, 92, 94, 91],
+  };
 
+  final mockComprehensionActivities = {
+    'Story Snippets': [65, 70, 73, 77, 80],
+    'True or False?': [72, 76, 80, 84, 87],
+    'What Happens Next?': [73, 78, 81, 85, 88],
+  };
+
+  final mockGrammarActivities = {
+    'Word Jumble': [55, 60, 63, 67, 70],
+    'Fix the Sentence': [62, 67, 70, 74, 77],
+    'Verb Hero': [63, 68, 71, 75, 78],
+  };
+
+  final mockSpellingActivities = {
+    'Jumbled Spelling': [75, 77, 79, 81, 83],
+    'Match the Word': [82, 84, 86, 88, 90],
+    'Fill in the Blanks': [83, 85, 87, 89, 91],
+  };
+
+  final mockVocabularyActivities = {
+    'Flashcard Explorer': [65, 69, 72, 75, 78],
+    'Synonym Antonym Match': [75, 79, 82, 85, 88],
+  };
+
+  final mockWpmData = [100, 105, 110, 108, 115];
   final mockDates = ["06-25", "06-26", "06-27", "06-28", "06-29"];
 
   final levelProgression = [
@@ -64,6 +89,189 @@ class _ProgressReportPageState extends State<ProgressReportPage>
   void dispose() {
     _animationController.dispose();
     super.dispose();
+  }
+
+  Widget buildMultiActivityChart(
+    String title,
+    Map<String, List<int>> activitiesData,
+    List<String> labels,
+    Color primaryColor,
+    IconData icon,
+    bool isPercentage,
+  ) {
+    List<Color> activityColors = [
+      primaryColor,
+      primaryColor.withOpacity(0.7),
+      primaryColor.withOpacity(0.4),
+    ];
+
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.1),
+              spreadRadius: 2,
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icon, color: primaryColor, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Legend
+              Wrap(
+                spacing: 16,
+                children: activitiesData.entries.map((entry) {
+                  int index = activitiesData.keys.toList().indexOf(entry.key);
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: activityColors[index],
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        entry.key,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 200,
+                child: LineChart(
+                  LineChartData(
+                    titlesData: FlTitlesData(
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 32,
+                          getTitlesWidget: (value, _) {
+                            int index = value.toInt();
+                            if (index >= 0 && index < labels.length) {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  labels[index],
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              );
+                            }
+                            return const Text('');
+                          },
+                        ),
+                      ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 40,
+                          interval: isPercentage ? 10 : null,
+                          getTitlesWidget: (value, _) {
+                            return Text(
+                              isPercentage ? '${value.toInt()}%' : value.toInt().toString(),
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    ),
+                    lineBarsData: activitiesData.entries.map((entry) {
+  int index = activitiesData.keys.toList().indexOf(entry.key);
+  return LineChartBarData(
+    spots: entry.value.asMap().entries.map((dataEntry) {
+      return FlSpot(dataEntry.key.toDouble(), dataEntry.value.toDouble());
+    }).toList(),
+    isCurved: true,
+    barWidth: 2.5,
+    color: activityColors[index % activityColors.length], // Ensure we don't go out of bounds
+    dotData: FlDotData(
+      show: true,
+      getDotPainter: (spot, percent, barData, index) {
+        return FlDotCirclePainter(
+          radius: 3,
+          color: Colors.white,
+          strokeWidth: 2,
+          strokeColor: activityColors[index % activityColors.length],
+        );
+      },
+    ),
+    belowBarData: BarAreaData(show: false),
+  );
+}).toList(),
+                    borderData: FlBorderData(show: false),
+                    gridData: FlGridData(
+                      show: true,
+                      drawHorizontalLine: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: isPercentage ? 10 : 20,
+                      getDrawingHorizontalLine: (value) {
+                        return FlLine(
+                          color: Colors.grey.withOpacity(0.2),
+                          strokeWidth: 1,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget buildEnhancedLineChart(
@@ -176,6 +384,7 @@ class _ProgressReportPageState extends State<ProgressReportPage>
                         sideTitles: SideTitles(
                           showTitles: true,
                           reservedSize: 40,
+                      
                           getTitlesWidget: (value, _) {
                             return Text(
                               value.toInt().toString(),
@@ -329,11 +538,11 @@ class _ProgressReportPageState extends State<ProgressReportPage>
                 color: Colors.grey[50],
                 borderRadius: BorderRadius.circular(8),
                 border: Border(
-  left: BorderSide(
-    color: _getLevelColor(item['level'] as String),
-    width: 4,
-  ),
-),
+                  left: BorderSide(
+                    color: _getLevelColor(item['level'] as String),
+                    width: 4,
+                  ),
+                ),
               ),
               child: Row(
                 children: [
@@ -694,29 +903,30 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     return Scaffold(
       backgroundColor: const Color(0xFFA0E7E5),
       appBar: AppBar(
-  title: Text(
-    'Progress Report',
-    style: GoogleFonts.leagueSpartan(
-      fontWeight: FontWeight.bold,
-      color: const Color.fromARGB(255, 0, 0, 0),
-      fontSize: 20,
-    ),
-  ),
-  backgroundColor: const Color(0xFFC77DFF),
-  elevation: 0,
-  foregroundColor: const Color.fromARGB(255, 8, 8, 8),
-),
+        title: Text(
+          'Progress Report',
+          style: GoogleFonts.leagueSpartan(
+            fontWeight: FontWeight.bold,
+            color: const Color.fromARGB(255, 0, 0, 0),
+            fontSize: 20,
+          ),
+        ),
+        backgroundColor: const Color(0xFFC77DFF),
+        elevation: 0,
+        foregroundColor: const Color.fromARGB(255, 8, 8, 8),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            buildEnhancedLineChart(
-              'Pronunciation Accuracy (%)',
-              mockPronunciationData.map((e) => (e['accuracy'] as num).toInt()).toList(),
+            buildMultiActivityChart(
+              'Reading Fluency (%)',
+              mockPronunciationActivities,
               mockDates,
               Colors.blue,
               Icons.record_voice_over,
+              true,
             ),
             buildEnhancedLineChart(
               'Reading Speed (WPM)',
@@ -725,33 +935,37 @@ class _ProgressReportPageState extends State<ProgressReportPage>
               Colors.green,
               Icons.speed,
             ),
-            buildEnhancedLineChart(
+            buildMultiActivityChart(
               'Comprehension Score (%)',
-              mockComprehensionScores,
+              mockComprehensionActivities,
               mockDates,
               Colors.orange,
               Icons.psychology,
+              true,
             ),
-            buildEnhancedLineChart(
+            buildMultiActivityChart(
               'Grammar Score (%)',
-              mockGrammarScores,
+              mockGrammarActivities,
               mockDates,
               Colors.purple,
               Icons.spellcheck,
+              true,
             ),
-            buildEnhancedLineChart(
+            buildMultiActivityChart(
               'Spelling Score (%)',
-              mockSpellingScores,
+              mockSpellingActivities,
               mockDates,
               Colors.red,
               Icons.abc,
+              true,
             ),
-            buildEnhancedLineChart(
+            buildMultiActivityChart(
               'Vocabulary Score (%)',
-              mockVocabularyScores,
+              mockVocabularyActivities,
               mockDates,
               Colors.teal,
               Icons.menu_book,
+              true,
             ),
             buildLevelProgressionCard(),
             buildWeeklySummaryCard(),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class VerbHeroPage extends StatefulWidget {
   const VerbHeroPage({super.key});
@@ -19,6 +21,7 @@ class _VerbHeroPageState extends State<VerbHeroPage>
   int _currentIndex = 0;
   int _score = 0;
   int _correctInARow = 0;
+  int _totalAttempts = 0; // NEW
   bool _showInstructions = true;
   bool _hasAnswered = false;
   bool _wasCorrect = false;
@@ -57,9 +60,11 @@ class _VerbHeroPageState extends State<VerbHeroPage>
 
   void _checkAnswer(String selected, String correct) {
     final isCorrect = selected == correct;
+    _totalAttempts++; // NEW
     setState(() {
       _hasAnswered = true;
       _wasCorrect = isCorrect;
+      
 
       if (isCorrect) {
         _correctInARow++;
@@ -99,18 +104,34 @@ class _VerbHeroPageState extends State<VerbHeroPage>
     });
   }
 
-  void _levelUp() {
-    final idx = cefrLevels.indexOf(_currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      setState(() async {
-        _currentLevel = cefrLevels[idx + 1];
-        await UserSession.setCefrLevel(_currentLevel);
-        UserSession.cefrLevel = _currentLevel;
-        _showLevelUp = false;
-      });
-    }
-    _loadQuestions();
+ void _levelUp() {
+  final idx = cefrLevels.indexOf(_currentLevel);
+  if (idx < cefrLevels.length - 1) {
+    setState(() async {
+      // Log progress BEFORE changing level
+      await logActivityProgress(
+        activity: 'Verb Hero',
+        category: 'Grammar',
+        wpm: 0,
+        correct: _score,
+        total: _totalAttempts,
+        level: _currentLevel,
+      );
+
+      // Then update level
+      _currentLevel = cefrLevels[idx + 1];
+      await UserSession.setCefrLevel(_currentLevel);
+      UserSession.cefrLevel = _currentLevel;
+
+      // Reset state
+      _showLevelUp = false;
+      _score = 0;
+      _correctInARow = 0;
+      _totalAttempts = 0;
+      _loadQuestions();
+    });
   }
+}
 
   @override
   Widget build(BuildContext context) {
