@@ -4,6 +4,7 @@ import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/local/progresslogger.dart';
 
 class MatchTheWordPage extends StatefulWidget {
   const MatchTheWordPage({super.key});
@@ -18,6 +19,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   late String currentLevel;
   int correctInARow = 0;
   int score = 0;
+  int totalAttempts = 0;
   List<MatchWordItem> currentPool = [];
   int currentIndex = 0;
   bool showIntro = true;
@@ -48,6 +50,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   }
 
   void _checkAnswer(String selected) {
+     totalAttempts++; // ✅ track each attempt
     final current = currentPool[currentIndex];
     final isCorrect = selected == current.answer;
 
@@ -96,10 +99,20 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
     }
   }
 
-  void _levelUp() {
+  void _levelUp() async {
     final idx = levels.indexOf(currentLevel);
     if (idx < levels.length - 1) {
       final newLevel = levels[idx + 1];
+         
+          // ✅ Firestore logging
+    await logActivityProgress(
+      activity: 'Match the Word',
+      category: 'Spelling',
+      wpm: 0,
+      correct: score,
+      total: totalAttempts,
+      level: currentLevel,
+    );
       setState(() async {
         currentLevel = newLevel;
         await UserSession.setCefrLevel(newLevel);

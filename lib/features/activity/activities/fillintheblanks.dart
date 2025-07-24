@@ -3,6 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'dart:math';
 import '../../../data/model/cefr_data.dart';
+import '../../../core/local/user_session.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class SpellingGamePage extends StatefulWidget {
   final String initialLevel;
@@ -19,6 +22,7 @@ class _SpellingGamePageState extends State<SpellingGamePage>
   late String currentLevel;
   int correctStreak = 0;
   int totalCorrect = 0;
+  int totalAttempts = 0;
   late SpellingTask currentTask;
   String userInput = '';
   bool showFeedback = false;
@@ -64,42 +68,63 @@ class _SpellingGamePageState extends State<SpellingGamePage>
     inputEnabled = true;
   }
 
-  void _submitAnswer() {
-    final isCorrect =
-        userInput.trim().toLowerCase() == currentTask.answer.toLowerCase();
-    setState(() {
-      showFeedback = true;
-      correct = isCorrect;
-      _textController.clear();
-      inputEnabled = false;
-    });
+void _submitAnswer() async {
+  final isCorrect =
+      userInput.trim().toLowerCase() == currentTask.answer.toLowerCase();
 
-    if (isCorrect) {
-      correctStreak++;
-      totalCorrect++;
-      _starController.forward(from: 0);
+  totalAttempts++; // ✅ Count every submission
 
-      if (correctStreak >= 10) {
-        final nextIndex = levels.indexOf(currentLevel) + 1;
-        if (nextIndex < levels.length) {
+  setState(() {
+    showFeedback = true;
+    correct = isCorrect;
+    _textController.clear();
+    inputEnabled = false;
+  });
+
+  if (isCorrect) {
+    correctStreak++;
+    totalCorrect++;
+    _starController.forward(from: 0);
+
+    if (correctStreak >= 10) {
+      // ✅ Log progress before level up
+      await logActivityProgress(
+        activity: 'Fill in the Blanks',
+        category: 'Spelling',
+        wpm: 0, // Not needed here
+        correct: totalCorrect,
+        total: totalAttempts,
+        level: currentLevel,
+      );
+
+      final nextIndex = levels.indexOf(currentLevel) + 1;
+      if (nextIndex < levels.length) {
+        setState(() {
+          showConfetti = true;
+        });
+
+        Future.delayed(const Duration(seconds: 3), () {
           setState(() {
-            showConfetti = true;
-          });
+            showConfetti = false;
+            showLevelUpScreen = true;
+            currentLevel = levels[nextIndex];
 
-          Future.delayed(const Duration(seconds: 3), () {
-            setState(() {
-              showConfetti = false;
-              showLevelUpScreen = true;
-              currentLevel = levels[nextIndex];
-              correctStreak = 0;
-            });
+            // ✅ Save new level to session
+            UserSession.cefrLevel = currentLevel;
+            UserSession.setCefrLevel(currentLevel);
+
+            // ✅ Reset
+            correctStreak = 0;
+            totalCorrect = 0;
+            totalAttempts = 0;
           });
-        }
+        });
       }
-    } else {
-      correctStreak = 0;
     }
+  } else {
+    correctStreak = 0;
   }
+}
 
   void _continueAfterLevelUp() {
     setState(() {

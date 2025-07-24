@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class FlashcardExplorer extends StatefulWidget {
   const FlashcardExplorer({super.key});
@@ -22,6 +24,7 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
   int quizIndex = 0;
   int correctAnswers = 0;
   int streak = 0;
+  int totalAttempts = 0;
   bool showIntro = true;
   bool showLevelUp = false;
   bool showBack = false;
@@ -119,6 +122,7 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
   void _answerQuiz(String selected) {
     final correct = quizQuestions[quizIndex]['correct'];
     final isCorrect = selected == correct;
+     totalAttempts++;
     setState(() {
       lastAnswerCorrect = isCorrect;
       showFeedback = true;
@@ -154,18 +158,37 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
     });
   }
 
-  void _levelUp() {
-    int idx = levelOrder.indexOf(currentLevel);
-    if (idx < levelOrder.length - 1) {
-      setState(() async {
-        currentLevel = levelOrder[idx + 1];
-        await UserSession.setCefrLevel(currentLevel);
-        UserSession.cefrLevel = currentLevel;
-        showLevelUp = false;
-        _loadFlashcards();
-      });
-    }
+void _levelUp() {
+  int idx = levelOrder.indexOf(currentLevel);
+  if (idx < levelOrder.length - 1) {
+    final nextLevel = levelOrder[idx + 1];
+
+    setState(() async {
+      // ✅ Log progress BEFORE changing level
+      await logActivityProgress(
+        activity: 'Flashcard Explorer',
+        category: 'Vocabulary',
+        correct: correctAnswers,
+        total: totalAttempts,
+        level: currentLevel,
+        wpm: 0,
+      );
+
+      // ✅ Update CEFR level
+      currentLevel = nextLevel;
+      await UserSession.setCefrLevel(currentLevel);
+      UserSession.cefrLevel = currentLevel;
+
+      // ✅ Reset state
+      totalAttempts = 0;
+      correctAnswers = 0;
+      streak = 0;
+      showLevelUp = false;
+      _loadFlashcards();
+    });
   }
+}
+
 
   @override
   void dispose() {

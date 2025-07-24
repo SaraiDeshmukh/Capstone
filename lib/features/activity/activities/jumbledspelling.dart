@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/local/progresslogger.dart';
+
 
 class JumbledSpellingPage extends StatefulWidget {
   const JumbledSpellingPage({super.key});
@@ -18,6 +22,7 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
   int correctInARow = 0;
   int score = 0;
   int currentIndex = 0;
+  int totalAttempts = 0;
   List<String> shuffledLetters = [];
   List<String?> placedLetters = [];
   bool showFeedback = false;
@@ -62,6 +67,7 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
   }
 
   void _checkAnswer() {
+     totalAttempts++; // ✅ Every time user checks
     final answer = levelWords[currentIndex].answer;
     final userInput = placedLetters.map((e) => e ?? '').join();
     final isCorrect = userInput == answer;
@@ -99,21 +105,34 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
     });
   }
 
-  void _handleLevelUp() {
-    final idx = cefrLevels.indexOf(currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      final newLevel = cefrLevels[idx + 1];
-      setState(() async {
-        currentLevel = newLevel;
-        await UserSession.setCefrLevel(newLevel);
+void _handleLevelUp() async {
+  final idx = cefrLevels.indexOf(currentLevel);
+  if (idx < cefrLevels.length - 1) {
+    // ✅ Log progress BEFORE level up
+    await logActivityProgress(
+      activity: 'Jumbled Spelling',
+      category: 'Spelling',
+      wpm: 0,
+      correct: score,
+      total: totalAttempts,
+      level: currentLevel,
+    );
 
-        UserSession.cefrLevel = newLevel;
-        correctInARow = 0;
-        showLevelUp = false;
-      });
-      _loadNewQuestionSet();
-    }
+    final newLevel = cefrLevels[idx + 1];
+    setState(() {
+      currentLevel = newLevel;
+      correctInARow = 0;
+      score = 0;
+      totalAttempts = 0;
+      showLevelUp = false;
+    });
+
+    await UserSession.setCefrLevel(newLevel);
+    UserSession.cefrLevel = newLevel;
+    _loadNewQuestionSet();
   }
+}
+
 
   @override
   Widget build(BuildContext context) {

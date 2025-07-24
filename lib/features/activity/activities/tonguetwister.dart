@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/local/progresslogger.dart';
 
 class TongueTwisterChallenge extends StatefulWidget {
   const TongueTwisterChallenge({super.key});
@@ -33,6 +34,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   int _currentIndex = 0;
   int _matchedWords = 0;
   int _totalWords = 0;
+  int totalAttempts = 0; // NEW: to count total questions attempted
   String _currentLevel = UserSession.cefrLevel;
 
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -67,6 +69,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     _wps = 0;
     _submitted = false;
     _passed = false;
+     totalAttempts = 0; // ✅ Reset on new level
   }
 
   Future<void> _initSpeech() async {
@@ -116,6 +119,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   void _evaluate() {
     final target = _twisters[_currentIndex].text;
     final duration = DateTime.now().difference(_startTime ?? DateTime.now());
+totalAttempts++; // ✅ Count every attempt
 
     List<String> spokenWords =
         _spokenText
@@ -166,14 +170,36 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     });
   }
 
-  Future<void> _levelUp() async {
-    int index = levels.indexOf(_currentLevel);
-    if (index < levels.length - 1) {
-      _currentLevel = levels[index + 1];
-      await UserSession.setCefrLevel(_currentLevel);
-      setState(() => _showLevelUpScreen = true);
-    }
+Future<void> _levelUp() async {
+  int index = levels.indexOf(_currentLevel);
+  if (index < levels.length - 1) {
+    final nextLevel = levels[index + 1];
+
+    // ✅ Log progress BEFORE changing the level
+    await logActivityProgress(
+      activity: 'Tongue Twister Challenge',
+      category: 'Reading Fluency',
+      correct: _score,
+      total: totalAttempts,
+      level: _currentLevel,
+      wpm: 0,
+    );
+
+    // 🔄 Update CEFR level
+    _currentLevel = nextLevel;
+    await UserSession.setCefrLevel(nextLevel);
+
+    // 🔁 Reset for new level
+    setState(() {
+      totalAttempts = 0;
+      _score = 0;
+      _correctInARow = 0;
+      _showLevelUpScreen = true;
+      _loadTwisters();
+    });
   }
+}
+
 
   double _ttsRateForLevel(String level) {
     switch (level) {

@@ -3,6 +3,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
+import '../../../core/local/progresslogger.dart'; 
+
 
 class PunctuationExpressionPage extends StatefulWidget {
   const PunctuationExpressionPage({super.key});
@@ -20,6 +22,8 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
   List<PunctuationItem> _questions = [];
   int _currentIndex = 0;
   int _totalCorrect = 0;
+  int _totalAttempts = 0;
+
 
   FlutterTts flutterTts = FlutterTts();
   List<TextEditingController> _controllers = [];
@@ -90,65 +94,81 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
     });
   }
 
-  void _levelUp() async {
-    final idx = cefrLevels.indexOf(_currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      String newLevel = cefrLevels[idx + 1];
-      setState(() async {
-        _currentLevel = newLevel;
-        await UserSession.setCefrLevel(newLevel);
-        UserSession.setCorrectInARow(0);
-        _loadQuestions();
-      });
+void _levelUp() async {
+  final idx = cefrLevels.indexOf(_currentLevel);
+  if (idx < cefrLevels.length - 1) {
+    final newLevel = cefrLevels[idx + 1];
 
-      showDialog(
-        context: context,
-        builder:
-            (context) => Scaffold(
-              backgroundColor: const Color(0xFFA0E7E5),
-              appBar: AppBar(
-                title: Text(
-                  "Level Up! ($_currentLevel)",
-                  style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
-                ),
-                backgroundColor: const Color(0xFFC77DFF),
-              ),
-              body: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  margin: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.pink.shade100,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        "🎉 Great job!",
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        "You've advanced to level $newLevel.",
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text("Continue"),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    // ✅ Log progress before leveling up
+    await logActivityProgress(
+      activity: 'Punctuation & Expression',
+      category: 'Grammar',
+      wpm: 0, // Not applicable
+      correct: _totalCorrect,
+      total: _totalAttempts,
+      level: _currentLevel,
+    );
+
+    setState(() {
+      _currentLevel = newLevel;
+      _totalCorrect = 0;
+      _totalAttempts = 0;
+      _showIntro = true;
+      _submitted = false;
+    });
+
+    await UserSession.setCefrLevel(newLevel);
+    await UserSession.setCorrectInARow(0);
+    _loadQuestions();
+
+    showDialog(
+      context: context,
+      builder: (context) => Scaffold(
+        backgroundColor: const Color(0xFFA0E7E5),
+        appBar: AppBar(
+          title: Text(
+            "Level Up! ($_currentLevel)",
+            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: const Color(0xFFC77DFF),
+        ),
+        body: Center(
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            margin: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.pink.shade100,
+              borderRadius: BorderRadius.circular(12),
             ),
-      );
-    }
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "🎉 Great job!",
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  "You've advanced to level $newLevel.",
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text("Continue"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
+}
+
 
   void _speak(String rawSentence) async {
     String cleaned =
@@ -361,7 +381,7 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
                             expected.length,
                             (i) => entered[i] == expected[i],
                           ).every((v) => v);
-
+_totalAttempts++;
                       setState(() {
                         _submitted = true;
                         _isCorrect = correct;
