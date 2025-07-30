@@ -5,7 +5,7 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/progresslogger.dart';
-
+import '../../../core/local/progressmanager.dart';
 class TrueFalsePage extends StatefulWidget {
   const TrueFalsePage({super.key});
 
@@ -122,6 +122,19 @@ void _levelUp() {
         level: level,
       );
 
+final result = ActivityResult(
+      activityName: 'True or False',
+      category: SkillCategory.Comprehension,
+      pointsScored: _score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       // 🔄 Then change CEFR level
       level = nextLevel;
       await UserSession.setCefrLevel(nextLevel);
@@ -158,7 +171,7 @@ void _levelUp() {
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         body: Center(
-          child: Lottie.asset('assets/confetti.lottie', repeat: false),
+          child: Lottie.asset('assets/confetti.json', repeat: false),
         ),
       );
     }

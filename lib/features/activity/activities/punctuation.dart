@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart'; 
-
+import '../../../core/local/progressmanager.dart';
 
 class PunctuationExpressionPage extends StatefulWidget {
   const PunctuationExpressionPage({super.key});
@@ -108,6 +108,19 @@ void _levelUp() async {
       total: _totalAttempts,
       level: _currentLevel,
     );
+final result = ActivityResult(
+      activityName: 'Punctuation & Expression',
+      category: SkillCategory.Grammar,
+      pointsScored: _totalCorrect,
+      totalPoints:_totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
 
     setState(() {
       _currentLevel = newLevel;
@@ -461,7 +474,7 @@ _totalAttempts++;
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Streak: ${UserSession.correctInARow} |   Score: $_totalCorrect / ${_currentIndex + 1}',
+                  'Streak: ${UserSession.correctInARow} |   Score: $_totalCorrect',
                   style: const TextStyle(fontSize: 16),
                   textAlign: TextAlign.center,
                 ),

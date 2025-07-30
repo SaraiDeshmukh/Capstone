@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
-
+import '../../../core/local/progressmanager.dart';
 
 class VerbHeroPage extends StatefulWidget {
   const VerbHeroPage({super.key});
@@ -104,26 +104,38 @@ class _VerbHeroPageState extends State<VerbHeroPage>
     });
   }
 
- void _levelUp() {
+ void _levelUp() async {
   final idx = cefrLevels.indexOf(_currentLevel);
   if (idx < cefrLevels.length - 1) {
-    setState(() async {
-      // Log progress BEFORE changing level
-      await logActivityProgress(
-        activity: 'Verb Hero',
-        category: 'Grammar',
-        wpm: 0,
-        correct: _score,
-        total: _totalAttempts,
-        level: _currentLevel,
-      );
+    // ✅ Step 1: Log this attempt
+    await logActivityProgress(
+      activity: 'Verb Hero',
+      category: 'Grammar',
+      wpm: 0,
+      correct: _score,
+      total: _totalAttempts,
+      level: _currentLevel,
+    );
 
-      // Then update level
+    // ✅ Step 2: Add to UserProgressManager
+    final result = ActivityResult(
+      activityName: 'Verb Hero',
+      category: SkillCategory.Grammar,
+      pointsScored: _score,
+      totalPoints: _totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+    // ✅ Step 3: Check for CEFR level-up
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
+
+    // ✅ Step 4: Continue with visual level-up
+    setState(() {
       _currentLevel = cefrLevels[idx + 1];
-      await UserSession.setCefrLevel(_currentLevel);
       UserSession.cefrLevel = _currentLevel;
-
-      // Reset state
       _showLevelUp = false;
       _score = 0;
       _correctInARow = 0;
@@ -131,7 +143,7 @@ class _VerbHeroPageState extends State<VerbHeroPage>
       _loadQuestions();
     });
   }
-}
+} // changed whole void level up ✨✨
 
   @override
   Widget build(BuildContext context) {

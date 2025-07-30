@@ -113,6 +113,19 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
       total: totalAttempts,
       level: currentLevel,
     );
+    final result = ActivityResult(
+      activityName: 'Match the Word',
+      category: SkillCategory.Spelling,
+      pointsScored: score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       setState(() async {
         currentLevel = newLevel;
         await UserSession.setCefrLevel(newLevel);

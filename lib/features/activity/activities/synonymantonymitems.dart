@@ -5,7 +5,7 @@ import 'package:lottie/lottie.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart'; 
-
+import '../../../core/local/progressmanager.dart';
 
 class SynAntMatchPage extends StatefulWidget {
   const SynAntMatchPage({super.key});
@@ -132,7 +132,19 @@ void _levelUp() {
         total: totalAttempts,
         level: _currentLevel,
       );
+final result = ActivityResult(
+      activityName: 'Synonym & Antonym Match',
+      category: SkillCategory.Vocabulary,
+      pointsScored: _score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
 
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       _currentLevel = nextLevel;
       await UserSession.setCefrLevel(nextLevel);
       UserSession.cefrLevel = nextLevel;
@@ -215,7 +227,7 @@ void _levelUp() {
         ),
         body: Center(
           child: Lottie.asset(
-            'assets/confetti.lottie',
+            'assets/confetti.json',
             repeat: false,
             width: 300,
             height: 300,

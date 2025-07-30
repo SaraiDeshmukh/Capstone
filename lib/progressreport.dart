@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ProgressReportPage extends StatefulWidget {
   const ProgressReportPage({super.key});
@@ -14,448 +16,743 @@ class _ProgressReportPageState extends State<ProgressReportPage>
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
-  final mockPronunciationData = [
-    {"timestamp": "2025-06-25", "accuracy": 82.5},
-    {"timestamp": "2025-06-26", "accuracy": 85.0},
-    {"timestamp": "2025-06-27", "accuracy": 88.2},
-    {"timestamp": "2025-06-28", "accuracy": 91.0},
-    {"timestamp": "2025-06-29", "accuracy": 87.3},
-  ];
+  // Add loading state
+  bool _isLoading = true;
+  String? _errorMessage;
 
-  // Multi-activity data for charts
-  final mockPronunciationActivities = {
-    'Read With Me': [78, 82, 85, 88, 84],
-    'Punctuation': [80, 83, 87, 90, 86],
-    'Tongue Twister': [85, 88, 92, 94, 91],
-  };
+  Map<String, List<int>> pronunciationData = {};
+  Map<String, List<int>> comprehensionData = {};
+  Map<String, List<int>> grammarData = {};
+  Map<String, List<int>> spellingData = {};
+  Map<String, List<int>> vocabularyData = {};
+  List<int> wpmData = [];
+  List<String> dateLabels = [];
+List<Map<String, dynamic>> levelProgression = [];
+  late Map<String, int> weeklySummary;
 
-  final mockComprehensionActivities = {
-    'Story Snippets': [65, 70, 73, 77, 80],
-    'True or False?': [72, 76, 80, 84, 87],
-    'What Happens Next?': [73, 78, 81, 85, 88],
-  };
+  Future<void> _loadLevelProgression() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
 
-  final mockGrammarActivities = {
-    'Word Jumble': [55, 60, 63, 67, 70],
-    'Fix the Sentence': [62, 67, 70, 74, 77],
-    'Verb Hero': [63, 68, 71, 75, 78],
-  };
+  final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  final data = userDoc.data();
+  if (data == null) return;
 
-  final mockSpellingActivities = {
-    'Jumbled Spelling': [75, 77, 79, 81, 83],
-    'Match the Word': [82, 84, 86, 88, 90],
-    'Fill in the Blanks': [83, 85, 87, 89, 91],
-  };
+  final lastResetTimestamp = data['lastResetTimestamp'];
+  final resetReason = data['resetReason'];
+  final cefrLevel = data['cefrLevel'];
 
-  final mockVocabularyActivities = {
-    'Flashcard Explorer': [65, 69, 72, 75, 78],
-    'Synonym Antonym Match': [75, 79, 82, 85, 88],
-  };
+  if (lastResetTimestamp != null && resetReason != null && cefrLevel != null) {
+    final formattedDate = lastResetTimestamp is Timestamp
+        ? lastResetTimestamp.toDate().toString().split(' ').first
+        : lastResetTimestamp.toString().split(' ').first;
 
-  final mockWpmData = [100, 105, 110, 108, 115];
-  final mockDates = ["06-25", "06-26", "06-27", "06-28", "06-29"];
-
-  final levelProgression = [
-    {"date": "2025-06-01", "category": "Spelling", "level": "A2"},
-    {"date": "2025-06-10", "category": "Grammar", "level": "B1"},
-    {"date": "2025-06-25", "category": "Pronunciation", "level": "B2"}
-  ];
-
-  final weeklySummary = {
-    "totalActivities": 23,
-    "correctAnswers": 75,
-    "incorrectAnswers": 15,
-    "totalTimeMinutes": 89
-  };
+    setState(() {
+      levelProgression = [
+        {
+          'date': formattedDate,
+          'category': resetReason.toString().split('change to').first.trim(),
+          'level': cefrLevel,
+        }
+      ];
+    });
+  }
+}
 
   @override
   void initState() {
     super.initState();
+      migrateProgressToFlatCollection();
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
     _animationController.forward();
+    _loadProgressData(); // Load Firestore data
+_loadLevelProgression();
+}
+
+// Updated _loadProgressData method with better date handling and latest attempt logic
+Future<void> _loadProgressData() async {
+  try {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      setState(() {
+        _errorMessage = 'No user logged in';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('progress')
+        .where('uid', isEqualTo: user.uid)
+        .orderBy('timestamp')
+        .get();
+
+    if (snapshot.docs.isEmpty) {
+      setState(() {
+        _errorMessage = 'No progress data found';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // Group by date and activity to get latest attempt per day
+    Map<String, Map<String, dynamic>> latestAttempts = {};
+    Map<String, int> latestWpmByDate = {};
+
+    final now = DateTime.now();
+    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+    final endOfWeek = now;
+
+    int weeklyCorrect = 0;
+    int weeklyTotal = 0;
+    int weeklyTime = 0;
+    int weeklyActivityCount = 0;
+
+    for (var doc in snapshot.docs) {
+      final data = doc.data();
+      final activity = data['activity'] as String? ?? '';
+      final category = data['category'] as String? ?? '';
+      final correct = (data['correct'] ?? 0).toInt();
+      final total = (data['total'] ?? 1).toInt();
+    final score = total == 0 ? 0 : ((correct / total) * 100).round();
+      final wpm = (data['wpm'] ?? 0).toInt();
+      final timeMinutes = (data['timeMinutes'] ?? 0).toInt();
+
+      final timestampField = data['timestamp'];
+      DateTime timestamp = timestampField is Timestamp
+          ? timestampField.toDate()
+          : DateTime.tryParse(timestampField.toString()) ?? DateTime.now();
+
+      final dateKey = "${timestamp.year}-${timestamp.month.toString().padLeft(2, '0')}-${timestamp.day.toString().padLeft(2, '0')}";
+      final uniqueKey = "$activity|$category|$dateKey";
+
+      // Store latest attempt for each activity/category/date combination
+      if (!latestAttempts.containsKey(uniqueKey) || 
+          timestamp.isAfter((latestAttempts[uniqueKey]!['timestamp'] as DateTime))) {
+        latestAttempts[uniqueKey] = {
+          'activity': activity,
+          'category': category,
+          'score': score,
+          'wpm': wpm,
+          'timestamp': timestamp,
+          'dateKey': dateKey,
+        };
+      }
+
+      // For WPM, get the latest WPM reading per date (regardless of activity)
+      if (wpm > 0) {
+        if (!latestWpmByDate.containsKey(dateKey) || 
+            timestamp.isAfter(DateTime.parse("$dateKey 00:00:00"))) {
+          latestWpmByDate[dateKey] = wpm;
+        }
+      }
+
+      // Weekly summary calculation
+      if (timestamp.isAfter(startOfWeek) && timestamp.isBefore(endOfWeek.add(const Duration(days: 1)))) {
+weeklyCorrect += correct is int ? correct : (correct as num).toInt();
+weeklyTotal += total is int ? total : (total as num).toInt();
+weeklyTime += timeMinutes is int ? timeMinutes : (timeMinutes as num).toInt(); 
+        weeklyActivityCount++;
+      }
+    }
+
+    // Process the data for charts
+    Map<String, List<int>> tempPron = {};
+    Map<String, List<int>> tempComp = {};
+    Map<String, List<int>> tempGram = {};
+    Map<String, List<int>> tempSpell = {};
+    Map<String, List<int>> tempVocab = {};
+    
+    // Get unique dates and sort them
+    Set<String> allDates = {};
+    latestAttempts.values.forEach((attempt) {
+      allDates.add(attempt['dateKey']);
+    });
+    latestWpmByDate.keys.forEach((date) {
+      allDates.add(date);
+    });
+    
+    List<String> sortedDates = allDates.toList()..sort();
+    
+    // Create display labels (MM-DD format)
+    List<String> tempDates = sortedDates.map((dateKey) {
+      final parts = dateKey.split('-');
+      return "${parts[1]}-${parts[2]}"; // MM-DD format
+    }).toList();
+
+    // Organize data by category and activity
+    latestAttempts.values.forEach((attempt) {
+      final activity = attempt['activity'];
+      final category = attempt['category'];
+      final score = attempt['score'];
+
+      switch (category.toLowerCase()) {
+        case 'pronunciation':
+          tempPron.putIfAbsent(activity, () => []).add(score);
+          break;
+        case 'comprehension':
+          tempComp.putIfAbsent(activity, () => []).add(score);
+          break;
+        case 'grammar':
+          tempGram.putIfAbsent(activity, () => []).add(score);
+          break;
+        case 'spelling':
+          tempSpell.putIfAbsent(activity, () => []).add(score);
+          break;
+        case 'vocabulary':
+          tempVocab.putIfAbsent(activity, () => []).add(score);
+          break;
+      }
+    });
+
+    // Create WPM data array matching the sorted dates
+    List<int> tempWpmData = [];
+    for (String dateKey in sortedDates) {
+      if (latestWpmByDate.containsKey(dateKey)) {
+        tempWpmData.add(latestWpmByDate[dateKey]!);
+      }
+    }
+
+    setState(() {
+      pronunciationData = tempPron;
+      comprehensionData = tempComp;
+      grammarData = tempGram;
+      spellingData = tempSpell;
+      vocabularyData = tempVocab;
+      wpmData = tempWpmData;
+      dateLabels = tempDates;
+
+      weeklySummary = {
+        "totalActivities": weeklyActivityCount,
+        "correctAnswers": weeklyCorrect,
+        "incorrectAnswers": weeklyTotal - weeklyCorrect,
+        "totalTimeMinutes": weeklyTime,
+      };
+
+      _isLoading = false;
+    });
+  } catch (e) {
+    setState(() {
+      _errorMessage = 'Error loading data: $e';
+      _isLoading = false;
+    });
   }
+}
 
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
+  Future<void> migrateProgressToFlatCollection() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) {
+    print('Not logged in');
+    return;
+  }
+
+  final userProgressRef = FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.uid)
+      .collection('progress');
+
+  final flatProgressRef = FirebaseFirestore.instance.collection('progress');
+
+  final snapshot = await userProgressRef.get();
+  print('Found ${snapshot.docs.length} docs to migrate.');
+
+  for (var doc in snapshot.docs) {
+    final data = doc.data();
+
+    // Add uid to data if not already there
+    data['uid'] = user.uid;
+
+    await flatProgressRef.add(data); // create new doc in flat structure
+    print('Migrated: ${data['activity']}');
+  }
+
+  print('✅ Migration complete!');
+}
+
 
   Widget buildMultiActivityChart(
-    String title,
-    Map<String, List<int>> activitiesData,
-    List<String> labels,
-    Color primaryColor,
-    IconData icon,
-    bool isPercentage,
-  ) {
-    List<Color> activityColors = [
-      primaryColor,
-      primaryColor.withOpacity(0.7),
-      primaryColor.withOpacity(0.4),
-    ];
+  String title,
+  Map<String, List<int>> activitiesData,
+  List<String> labels,
+  Color primaryColor,
+  IconData icon,
+  bool isPercentage,
+) {
+  // Show message if no data
+  if (activitiesData.isEmpty) {
+    return _buildNoDataCard(title, icon, primaryColor);
+  }
 
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              spreadRadius: 2,
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+  List<Color> activityColors = [
+    Colors.red,
+    Colors.blue,
+    Colors.green,
+    Colors.orange,
+    Colors.purple,
+    Colors.teal,
+    Colors.brown,
+  ];
+
+  return FadeTransition(
+    opacity: _fadeAnimation,
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 2,
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, color: primaryColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[800],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Legend
+            Wrap(
+              spacing: 16,
+              children: activitiesData.entries.map((entry) {
+                int index = activitiesData.keys.toList().indexOf(entry.key);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: activityColors[index % activityColors.length],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      entry.key,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 200,
+              child: LineChart(
+                LineChartData(
+                  minX: 0,
+                  maxX: (labels.length - 1).toDouble(),
+                  minY: isPercentage ? 0 : null,
+                  maxY: isPercentage ? 100 : null,
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 32,
+                        interval: labels.length > 10 ? 2.0 : 1.0, // Show every 2nd label if too many
+                        getTitlesWidget: (value, _) {
+                          int index = value.toInt();
+                          if (index >= 0 && index < labels.length) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                labels[index],
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            );
+                          }
+                          return const Text('');
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 40,
+                        interval: isPercentage ? 20 : null, // Equal gaps for percentage
+                        getTitlesWidget: (value, _) {
+                          return Text(
+                            isPercentage ? '${value.toInt()}%' : value.toInt().toString(),
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  ),
+                  lineBarsData: activitiesData.entries.map((entry) {
+                    int index = activitiesData.keys.toList().indexOf(entry.key);
+                    Color lineColor = activityColors[index % activityColors.length];
+                    
+                    return LineChartBarData(
+                      spots: entry.value.asMap().entries.map((dataEntry) {
+                        return FlSpot(dataEntry.key.toDouble(), dataEntry.value.toDouble());
+                      }).toList(),
+                      isCurved: true,
+                      barWidth: 2.5,
+                      color: lineColor,
+                      dotData: FlDotData(
+                        show: true,
+                        getDotPainter: (spot, percent, barData, index) {
+                          return FlDotCirclePainter(
+                            radius: 3,
+                            color: Colors.white,
+                            strokeWidth: 2,
+                            strokeColor: lineColor, // Use the same color as the line
+                          );
+                        },
+                      ),
+                      belowBarData: BarAreaData(show: false),
+                    );
+                  }).toList(),
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(
+                    show: true,
+                    drawHorizontalLine: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: isPercentage ? 20 : 20, // Equal gaps
+                    getDrawingHorizontalLine: (value) {
+                      return FlLine(
+                        color: Colors.grey.withOpacity(0.2),
+                        strokeWidth: 1,
+                      );
+                    },
+                  ),
+                ),
+              ),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon, color: primaryColor, size: 20),
+      ),
+    ),
+  );
+}
+
+ Widget buildEnhancedLineChart(
+  String title,
+  List<int> data,
+  List<String> labels,
+  Color primaryColor,
+  IconData icon,
+) {
+  // Show message if no data
+  if (data.isEmpty) {
+    return _buildNoDataCard(title, icon, primaryColor);
+  }
+
+  // Calculate appropriate Y-axis range for WPM data
+  int minValue = data.reduce((a, b) => a < b ? a : b);
+  int maxValue = data.reduce((a, b) => a > b ? a : b);
+  
+  // Add some padding to the range
+  int padding = ((maxValue - minValue) * 0.1).ceil().clamp(5, 50);
+  double chartMinY = (minValue - padding).clamp(0, double.infinity).toDouble();
+  double chartMaxY = (maxValue + padding).toDouble();
+  
+  // Calculate appropriate interval for Y-axis labels
+  double range = chartMaxY - chartMinY;
+  double interval = (range / 5).ceilToDouble(); // Show about 5-6 labels
+
+  return FadeTransition(
+    opacity: _fadeAnimation,
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 2,
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey[800],
-                      ),
+                  child: Icon(icon, color: primaryColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[800],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              // Legend
-              Wrap(
-                spacing: 16,
-                children: activitiesData.entries.map((entry) {
-                  int index = activitiesData.keys.toList().indexOf(entry.key);
-                  return Row(
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _getTrendColor(data),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: activityColors[index],
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                      Icon(
+                        _getTrendIcon(data),
+                        size: 12,
+                        color: Colors.white,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       Text(
-                        entry.key,
-                        style: TextStyle(
+                        _getTrendText(data),
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontSize: 12,
-                          color: Colors.grey[600],
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 200,
-                child: LineChart(
-                  LineChartData(
-                    titlesData: FlTitlesData(
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 32,
-                          getTitlesWidget: (value, _) {
-                            int index = value.toInt();
-                            if (index >= 0 && index < labels.length) {
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  labels[index],
-                                  style: TextStyle(
-                                    color: Colors.grey[600],
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 200,
+              child: LineChart(
+                LineChartData(
+                  minX: 0,
+                  maxX: (labels.length - 1).toDouble(),
+                  minY: chartMinY,
+                  maxY: chartMaxY,
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 32,
+                        interval: labels.length > 10 ? 2.0 : 1.0, // Show every 2nd label if too many
+                        getTitlesWidget: (value, _) {
+                          int index = value.toInt();
+                          if (index >= 0 && index < labels.length) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                labels[index],
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                              );
-                            }
-                            return const Text('');
-                          },
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 40,
-                          interval: isPercentage ? 10 : null,
-                          getTitlesWidget: (value, _) {
-                            return Text(
-                              isPercentage ? '${value.toInt()}%' : value.toInt().toString(),
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
                               ),
                             );
-                          },
+                          }
+                          return const Text('');
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 40,
+                        interval: interval,
+                        getTitlesWidget: (value, _) {
+                          return Text(
+                            value.toInt().toString(),
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: data.asMap().entries.map((entry) {
+                        return FlSpot(entry.key.toDouble(), entry.value.toDouble());
+                      }).toList(),
+                      isCurved: true,
+                      barWidth: 3,
+                      color: primaryColor,
+                      gradient: LinearGradient(
+                        colors: [
+                          primaryColor.withOpacity(0.8),
+                          primaryColor,
+                        ],
+                      ),
+                      dotData: FlDotData(
+                        show: true,
+                        getDotPainter: (spot, percent, barData, index) {
+                          return FlDotCirclePainter(
+                            radius: 4,
+                            color: Colors.white,
+                            strokeWidth: 2,
+                            strokeColor: primaryColor,
+                          );
+                        },
+                      ),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: LinearGradient(
+                          colors: [
+                            primaryColor.withOpacity(0.2),
+                            primaryColor.withOpacity(0.05),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
                         ),
                       ),
-                      topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
                     ),
-                    lineBarsData: activitiesData.entries.map((entry) {
-  int index = activitiesData.keys.toList().indexOf(entry.key);
-  return LineChartBarData(
-    spots: entry.value.asMap().entries.map((dataEntry) {
-      return FlSpot(dataEntry.key.toDouble(), dataEntry.value.toDouble());
-    }).toList(),
-    isCurved: true,
-    barWidth: 2.5,
-    color: activityColors[index % activityColors.length], // Ensure we don't go out of bounds
-    dotData: FlDotData(
-      show: true,
-      getDotPainter: (spot, percent, barData, index) {
-        return FlDotCirclePainter(
-          radius: 3,
-          color: Colors.white,
-          strokeWidth: 2,
-          strokeColor: activityColors[index % activityColors.length],
-        );
-      },
-    ),
-    belowBarData: BarAreaData(show: false),
-  );
-}).toList(),
-                    borderData: FlBorderData(show: false),
-                    gridData: FlGridData(
-                      show: true,
-                      drawHorizontalLine: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: isPercentage ? 10 : 20,
-                      getDrawingHorizontalLine: (value) {
-                        return FlLine(
-                          color: Colors.grey.withOpacity(0.2),
-                          strokeWidth: 1,
-                        );
-                      },
-                    ),
+                  ],
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(
+                    show: true,
+                    drawHorizontalLine: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: interval,
+                    getDrawingHorizontalLine: (value) {
+                      return FlLine(
+                        color: Colors.grey.withOpacity(0.2),
+                        strokeWidth: 1,
+                      );
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget buildEnhancedLineChart(
-    String title,
-    List<int> data,
-    List<String> labels,
-    Color primaryColor,
-    IconData icon,
-  ) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              spreadRadius: 2,
-              blurRadius: 8,
-              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon, color: primaryColor, size: 20),
+      ),
+    ),
+  );
+}
+
+  Widget _buildNoDataCard(String title, IconData icon, Color primaryColor) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 2,
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey[800],
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _getTrendColor(data),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _getTrendIcon(data),
-                          size: 12,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _getTrendText(data),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 200,
-                child: LineChart(
-                  LineChartData(
-                    titlesData: FlTitlesData(
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 32,
-                          getTitlesWidget: (value, _) {
-                            int index = value.toInt();
-                            if (index >= 0 && index < labels.length) {
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  labels[index],
-                                  style: TextStyle(
-                                    color: Colors.grey[600],
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              );
-                            }
-                            return const Text('');
-                          },
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 40,
-                      
-                          getTitlesWidget: (value, _) {
-                            return Text(
-                              value.toInt().toString(),
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: data.asMap().entries.map((entry) {
-                          return FlSpot(entry.key.toDouble(), entry.value.toDouble());
-                        }).toList(),
-                        isCurved: true,
-                        barWidth: 3,
-                        color: primaryColor,
-                        gradient: LinearGradient(
-                          colors: [
-                            primaryColor.withOpacity(0.8),
-                            primaryColor,
-                          ],
-                        ),
-                        dotData: FlDotData(
-                          show: true,
-                          getDotPainter: (spot, percent, barData, index) {
-                            return FlDotCirclePainter(
-                              radius: 4,
-                              color: Colors.white,
-                              strokeWidth: 2,
-                              strokeColor: primaryColor,
-                            );
-                          },
-                        ),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          gradient: LinearGradient(
-                            colors: [
-                              primaryColor.withOpacity(0.2),
-                              primaryColor.withOpacity(0.05),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                        ),
-                      ),
-                    ],
-                    borderData: FlBorderData(show: false),
-                    gridData: FlGridData(
-                      show: true,
-                      drawHorizontalLine: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: 10,
-                      getDrawingHorizontalLine: (value) {
-                        return FlLine(
-                          color: Colors.grey.withOpacity(0.2),
-                          strokeWidth: 1,
-                        );
-                      },
+                  child: Icon(icon, color: primaryColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[800],
                     ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 40),
+            Icon(
+              Icons.bar_chart,
+              color: Colors.grey[300],
+              size: 60,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No data available',
+              style: TextStyle(
+                color: Colors.grey[500],
+                fontSize: 16,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 40),
+          ],
         ),
       ),
     );
@@ -488,6 +785,36 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     if (change < 0) return "${change.toStringAsFixed(1)}%";
     return "0%";
   }
+  Map<String, String> _generateCategoryFeedback() {
+  Map<String, String> feedback = {};
+
+  Map<String, Map<String, List<int>>> allData = {
+    "Pronunciation": pronunciationData,
+    "Comprehension": comprehensionData,
+    "Grammar": grammarData,
+    "Spelling": spellingData,
+    "Vocabulary": vocabularyData,
+  };
+
+  allData.forEach((category, activities) {
+    final allScores = activities.values.expand((e) => e).toList();
+
+    if (allScores.isEmpty) {
+      feedback[category] = "Try some $category activities this week!";
+    } else {
+      int latest = allScores.last;
+      if (latest == 100) {
+        feedback[category] = "Outstanding $category performance! 🌟";
+      } else if (latest >= 80) {
+        feedback[category] = "Great job in $category!";
+      } else if (latest < 50) {
+        feedback[category] = "Practice more $category activities!";
+      }
+    }
+  });
+
+  return feedback;
+}
 
   Widget buildLevelProgressionCard() {
     return Container(
@@ -530,6 +857,12 @@ class _ProgressReportPageState extends State<ProgressReportPage>
                 ),
               ],
             ),
+            const Text(
+  "You level up your CEFR level when: you score at least 80% accuracy in every activity of each category!",
+  style: TextStyle(fontSize: 14, color: Colors.grey),
+),
+const SizedBox(height: 12),
+
             const SizedBox(height: 16),
             ...levelProgression.map((item) => Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -733,170 +1066,75 @@ class _ProgressReportPageState extends State<ProgressReportPage>
     );
   }
 
-  Widget buildAchievementsCard() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 2,
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+
+ Widget buildFeedbackCard() {
+  final suggestions = _generateCategoryFeedback();
+
+  return Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.grey.withOpacity(0.1),
+          spreadRadius: 2,
+          blurRadius: 8,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.feedback, color: Colors.green, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Feedback',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[800],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.green.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.green.withOpacity(0.2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: suggestions.entries.map((entry) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    '• ${entry.value}',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.emoji_events, color: Colors.amber, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Achievements',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey[800],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _buildAchievementChip('🎖️ B1 Level Up', Colors.purple),
-                _buildAchievementChip('🔥 10-day Streak', Colors.red),
-                _buildAchievementChip('🏆 Completed All Spelling Activities', Colors.green),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAchievementChip(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
-      ),
-    );
-  }
-
-  Widget buildFeedbackCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 2,
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.feedback, color: Colors.green, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Feedback',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey[800],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.green.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Summary',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.green[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Great improvement in pronunciation and grammar.',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Suggestions',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.green[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '• Focus more on comprehension activities.',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  const Text(
-                    '• Try advanced vocabulary challenges next week.',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -914,66 +1152,67 @@ class _ProgressReportPageState extends State<ProgressReportPage>
         backgroundColor: const Color(0xFFC77DFF),
         elevation: 0,
         foregroundColor: const Color.fromARGB(255, 8, 8, 8),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadProgressData, // Add refresh button
+          ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            buildMultiActivityChart(
-              'Reading Fluency (%)',
-              mockPronunciationActivities,
-              mockDates,
-              Colors.blue,
-              Icons.record_voice_over,
-              true,
-            ),
-            buildEnhancedLineChart(
-              'Reading Speed (WPM)',
-              mockWpmData,
-              mockDates,
-              Colors.green,
-              Icons.speed,
-            ),
-            buildMultiActivityChart(
-              'Comprehension Score (%)',
-              mockComprehensionActivities,
-              mockDates,
-              Colors.orange,
-              Icons.psychology,
-              true,
-            ),
-            buildMultiActivityChart(
-              'Grammar Score (%)',
-              mockGrammarActivities,
-              mockDates,
-              Colors.purple,
-              Icons.spellcheck,
-              true,
-            ),
-            buildMultiActivityChart(
-              'Spelling Score (%)',
-              mockSpellingActivities,
-              mockDates,
-              Colors.red,
-              Icons.abc,
-              true,
-            ),
-            buildMultiActivityChart(
-              'Vocabulary Score (%)',
-              mockVocabularyActivities,
-              mockDates,
-              Colors.teal,
-              Icons.menu_book,
-              true,
-            ),
-            buildLevelProgressionCard(),
-            buildWeeklySummaryCard(),
-            buildAchievementsCard(),
-            buildFeedbackCard(),
-          ],
-        ),
-      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 64,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Error loading data',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: _loadProgressData,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      buildMultiActivityChart('Reading Fluency (%)', pronunciationData, dateLabels, Colors.blue, Icons.record_voice_over, true),
+                      buildEnhancedLineChart('Reading Speed (WPM)', wpmData, dateLabels, Colors.green, Icons.speed),
+                      buildMultiActivityChart('Comprehension Score (%)', comprehensionData, dateLabels, Colors.orange, Icons.psychology, true),
+                      buildMultiActivityChart('Grammar Score (%)', grammarData, dateLabels, Colors.purple, Icons.spellcheck, true),
+                      buildMultiActivityChart('Spelling Score (%)', spellingData, dateLabels, Colors.red, Icons.abc, true),
+                      buildMultiActivityChart('Vocabulary Score (%)', vocabularyData, dateLabels, Colors.teal, Icons.menu_book, true),
+                      buildLevelProgressionCard(),
+                      buildWeeklySummaryCard(),
+                      buildFeedbackCard(),
+                    ],
+                  ),
+                ),
     );
   }
-}
+    }

@@ -8,7 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/local/progresslogger.dart'; 
-
+import '../../../core/local/progressmanager.dart';
 
 
 class ReadWithMePage extends StatefulWidget {
@@ -193,7 +193,19 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   level: _level,
 );
 
+final result = ActivityResult(
+      activityName: 'Read With Me',
+      category: SkillCategory.ReadingFluency,
+      pointsScored: _totalCorrect,
+      totalPoints:_index + 1,
+    );
+    UserProgressManager().addResult(result);
 
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
 
     setState(() {
       _spokenText = '';
@@ -466,7 +478,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
                           ),
                           const SizedBox(height: 20),
                           Text(
-                            'Streak: $_correctInARow   |   Score: $_totalCorrect / ${_index + 1}',
+                            'Streak: $_correctInARow   |   Score: $_totalCorrect ',
                             style: const TextStyle(fontSize: 16),
                             textAlign: TextAlign.center,
                           ),

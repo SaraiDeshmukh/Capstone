@@ -698,7 +698,7 @@ Widget _buildFeedbackIcon() {
             if (_showLottie)
               Positioned.fill(
                 child: Lottie.asset(
-                  'assets/confetti.lottie',
+                  'assets/confetti.json',
                   repeat: false,
                   fit: BoxFit.cover,
                 ),

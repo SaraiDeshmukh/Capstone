@@ -8,7 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/local/progresslogger.dart';
-
+import '../../../core/local/progressmanager.dart';
 
 class StorySnippetsPage extends StatefulWidget {
   const StorySnippetsPage({super.key});
@@ -199,6 +199,19 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   level: levels[levelIndex],
 );
 
+final result = ActivityResult(
+      activityName: 'Story Snippets',
+      category: SkillCategory.Comprehension,
+      pointsScored: score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       await UserSession.setCefrLevel(levels[levelIndex]);
 
       // Reset for new level
@@ -240,7 +253,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
         ),
         body: Center(
           child: Lottie.asset(
-            'assets/confetti.lottie',
+            'assets/confetti.json',
             repeat: false,
             width: 300,
             height: 300,

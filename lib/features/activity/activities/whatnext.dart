@@ -5,7 +5,7 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/progresslogger.dart';
-
+import '../../../core/local/progressmanager.dart';
 class WhatHappensNextPage extends StatefulWidget {
   const WhatHappensNextPage({super.key});
 
@@ -122,6 +122,19 @@ Future<void> _levelUp() async {
     level: _currentLevel,
   );
 
+final result = ActivityResult(
+      activityName: 'What Happens Next?',
+      category: SkillCategory.Comprehension,
+      pointsScored: _score,
+      totalPoints: _totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
   // Now advance the CEFR level
   final i = cefrLevels.indexOf(_currentLevel);
   if (i < cefrLevels.length - 1) {
@@ -164,7 +177,7 @@ Future<void> _levelUp() async {
         ),
         body: Center(
           child: Lottie.asset(
-            'assets/confetti.lottie',
+            'assets/confetti.json',
             repeat: false,
             width: 300,
             height: 300,

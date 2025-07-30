@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 enum SkillCategory {
-  Pronunciation,
+  ReadingFluency,
   Spelling,
   Grammar,
   Comprehension,
-  PunctuationExpression,
+  Vocabulary,
 }
 
 class ActivityResult {
@@ -22,7 +25,26 @@ class ActivityResult {
   });
 
   double get accuracy => totalPoints == 0 ? 0 : (pointsScored / totalPoints) * 100;
+
+  // 👇 Add this method to convert the object into a map
+  Map<String, dynamic> toJson() => {
+    'activityName': activityName,
+    'category': category.index, // store enum as index
+    'pointsScored': pointsScored,
+    'totalPoints': totalPoints,
+  };
+
+  // 👇 Add this method to recreate the object from a map
+  static ActivityResult fromJson(Map<String, dynamic> json) {
+    return ActivityResult(
+      activityName: json['activityName'],
+      category: SkillCategory.values[json['category']], // convert index back to enum
+      pointsScored: json['pointsScored'],
+      totalPoints: json['totalPoints'],
+    );
+  }
 }
+
 
 class UserProgressManager with ChangeNotifier {
   static final UserProgressManager _instance = UserProgressManager._internal();
@@ -31,10 +53,23 @@ class UserProgressManager with ChangeNotifier {
 
   final List<ActivityResult> _results = [];
 
-  void addResult(ActivityResult result) {
-    _results.add(result);
-    notifyListeners();
-  }
+void addResult(ActivityResult result) async {
+  _results.add(result);
+  await _saveResultsToPrefs();
+  notifyListeners();
+}
+Future<void> _saveResultsToPrefs() async {
+  final prefs = await SharedPreferences.getInstance();
+  final encoded = _results.map((r) => jsonEncode(r.toJson())).toList();
+  await prefs.setStringList('activityResults', encoded);
+}
+
+Future<void> loadResultsFromPrefs() async {
+  final prefs = await SharedPreferences.getInstance();
+  final encoded = prefs.getStringList('activityResults') ?? [];
+  _results.clear();
+  _results.addAll(encoded.map((e) => ActivityResult.fromJson(jsonDecode(e))));
+}
 
   List<ActivityResult> getResultsByCategory(SkillCategory category) {
     return _results.where((r) => r.category == category).toList();

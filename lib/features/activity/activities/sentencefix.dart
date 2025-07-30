@@ -5,7 +5,7 @@ import '../../../core/local/user_session.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/local/progresslogger.dart'; 
-
+import '../../../core/local/progressmanager.dart';
 class FixTheSentencePage extends StatefulWidget {
   const FixTheSentencePage({super.key});
 
@@ -156,7 +156,19 @@ void _levelUp() {
         total: totalAttempts,
         level: _currentLevel,
       );
+final result = ActivityResult(
+      activityName: 'Fix the Sentence',
+      category: SkillCategory.Grammar,
+      pointsScored:  _score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
 
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       _currentLevel = nextLevel;
       await UserSession.setCefrLevel(nextLevel);
       UserSession.cefrLevel = nextLevel;
@@ -222,7 +234,7 @@ void _levelUp() {
       return Scaffold(
         backgroundColor: const Color(0xFFA0E7E5),
         body: Center(
-          child: Lottie.asset('assets/confetti.lottie', repeat: false),
+          child: Lottie.asset('assets/confetti.json', repeat: false),
         ),
       );
     }

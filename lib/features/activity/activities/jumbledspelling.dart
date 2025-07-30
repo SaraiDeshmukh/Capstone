@@ -5,6 +5,7 @@ import '../../../core/local/user_session.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/local/progresslogger.dart';
+import '../../../core/local/progressmanager.dart';
 
 
 class JumbledSpellingPage extends StatefulWidget {
@@ -117,7 +118,19 @@ void _handleLevelUp() async {
       total: totalAttempts,
       level: currentLevel,
     );
+final result = ActivityResult(
+      activityName: 'Jumbled Spelling',
+      category: SkillCategory.Spelling,
+      pointsScored: score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
 
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
     final newLevel = cefrLevels[idx + 1];
     setState(() {
       currentLevel = newLevel;

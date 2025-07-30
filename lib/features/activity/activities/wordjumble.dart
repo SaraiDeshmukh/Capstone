@@ -6,7 +6,7 @@ import 'package:lottie/lottie.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
-
+import '../../../core/local/progressmanager.dart';
 
 class WordJumbleExpandedPage extends StatefulWidget {
   const WordJumbleExpandedPage({super.key});
@@ -134,7 +134,19 @@ void upgradeLevel() {
         total: totalAttempts,
         level: currentLevel,
       );
+final result = ActivityResult(
+      activityName: 'Word Jumble',
+      category: SkillCategory.Grammar,
+      pointsScored: score,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
 
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
       // 🔄 Upgrade level
       currentLevel = levels[currentIndex + 1];
       await UserSession.setCefrLevel(currentLevel);
@@ -158,7 +170,7 @@ void upgradeLevel() {
         backgroundColor: const Color(0xFFA0E7E5),
         body: Center(
           child: Lottie.asset(
-            'assets/confetti.lottie',
+            'assets/confetti.json',
             repeat: false,
             width: 300,
             height: 300,

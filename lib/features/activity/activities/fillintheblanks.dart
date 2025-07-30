@@ -5,6 +5,7 @@ import 'dart:math';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
+import '../../../core/local/progressmanager.dart';
 
 
 class SpellingGamePage extends StatefulWidget {
@@ -96,6 +97,17 @@ void _submitAnswer() async {
         total: totalAttempts,
         level: currentLevel,
       );
+final result = ActivityResult(
+  activityName: 'Fill in the Blanks',
+  category: SkillCategory.Spelling, 
+   pointsScored: totalCorrect,   
+  totalPoints: totalAttempts,          
+);
+if (UserProgressManager().canLevelUpCEFR()) {
+  final nextLevel = UserSession.getNextCefrLevel();
+  await UserSession.setCefrLevel(nextLevel);
+}
+//NEW✨✨
 
       final nextIndex = levels.indexOf(currentLevel) + 1;
       if (nextIndex < levels.length) {
@@ -140,7 +152,7 @@ void _submitAnswer() async {
         backgroundColor: const Color(0xFFA0E7E5),
         body: Center(
           child: Lottie.asset(
-            'assets/confetti.lottie',
+            'assets/confetti.json',
             repeat: false,
             width: 300,
             height: 300,

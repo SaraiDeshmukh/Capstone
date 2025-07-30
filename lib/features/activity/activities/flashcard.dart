@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
+import '../../../core/local/progressmanager.dart';
 
 
 class FlashcardExplorer extends StatefulWidget {
@@ -173,6 +174,20 @@ void _levelUp() {
         level: currentLevel,
         wpm: 0,
       );
+      
+      final result = ActivityResult(
+      activityName: 'Flashcard Explorer',
+      category: SkillCategory.Vocabulary,
+      pointsScored: correctAnswers,
+      totalPoints: totalAttempts,
+    );
+    UserProgressManager().addResult(result);
+
+   
+    if (UserProgressManager().canLevelUpCEFR()) {
+      final nextCefr = UserSession.getNextCefrLevel();
+      await UserSession.setCefrLevel(nextCefr);
+    }
 
       // ✅ Update CEFR level
       currentLevel = nextLevel;
