@@ -119,8 +119,7 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
       pointsScored: score,
       totalPoints: totalAttempts,
     );
-    UserProgressManager().addResult(result);
-
+   await UserProgressManager().addResult(result);
    
     if (UserProgressManager().canLevelUpCEFR()) {
       final nextCefr = UserSession.getNextCefrLevel();

@@ -113,7 +113,7 @@ class LearningDashboard extends StatelessWidget {
               
               _dashboardButton(
                 context,
-                title: '📝 Retake CEFR Assessment',
+                title: '📝 Take CEFR Assessment',
                 subtitle: 'Check your current reading level',
                 gradient: const LinearGradient(
                   colors: [Color.fromARGB(255, 179, 224, 127), Color.fromARGB(255, 238, 137, 137)],

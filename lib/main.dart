@@ -47,9 +47,9 @@ class ReadFlowApp extends StatelessWidget {
             fontWeight: FontWeight.bold,
             color: Colors.black,
           ),
-          // Raleway for body text
-          bodyLarge: GoogleFonts.raleway(fontSize: 18, color: Colors.black),
-          bodyMedium: GoogleFonts.raleway(fontSize: 14, color: Colors.black),
+          // lexend for body text
+          bodyLarge: GoogleFonts.lexend(fontSize: 18, color: Colors.black),
+          bodyMedium: GoogleFonts.lexend(fontSize: 14, color: Colors.black),
         ),
       ),
       initialRoute: '/',
@@ -81,12 +81,31 @@ class WelcomePage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              // "Welcome to" text
               Text(
-                'Welcome to\nReadFlow',
+                'Welcome to',
+                textAlign: TextAlign.center,
+                style: textTheme.headlineLarge,
+              ),
+              const SizedBox(height: 16),
+              
+              // Logo/Image
+              Image.asset(
+                'assets/thereadflowlogo.png', 
+                height: 100, // Adjust size as needed
+                width: 100,  // Adjust size as needed
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(height: 16),
+              
+              // "ReadFlow" text
+              Text(
+                'ReadFlow',
                 textAlign: TextAlign.center,
                 style: textTheme.headlineLarge,
               ),
               const SizedBox(height: 20),
+              
               Text(
                 'The Personalized Reading Companion for Fluency.',
                 textAlign: TextAlign.center,
@@ -136,14 +155,14 @@ class WelcomePage extends StatelessWidget {
 
               const SizedBox(height: 60),
               Text(
-                "We're AI-powered.",
+                "Step by Step, Word by Word",
                 style: textTheme.bodyLarge!.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                "ReadFlow listens as you read aloud, offering real-time feedback and a personalized learning path that adapts as you grow.\n"
+                "ReadFlow listens as you read aloud, offering real-time feedback and a learning path that adapts as you grow.\n"
                 "Whether you're just beginning to read, or need a little extra support; learning feels like playing with ReadFlow.\n"
                 "This is learning, reimagined.",
                 textAlign: TextAlign.center,

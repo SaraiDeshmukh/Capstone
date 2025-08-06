@@ -114,9 +114,8 @@ final result = ActivityResult(
       pointsScored: _totalCorrect,
       totalPoints:_totalAttempts,
     );
-    UserProgressManager().addResult(result);
+    await UserProgressManager().addResult(result);
 
-   
     if (UserProgressManager().canLevelUpCEFR()) {
       final nextCefr = UserSession.getNextCefrLevel();
       await UserSession.setCefrLevel(nextCefr);

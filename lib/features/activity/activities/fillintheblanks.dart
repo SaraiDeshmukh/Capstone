@@ -103,10 +103,13 @@ final result = ActivityResult(
    pointsScored: totalCorrect,   
   totalPoints: totalAttempts,          
 );
+await UserProgressManager().addResult(result);
+
 if (UserProgressManager().canLevelUpCEFR()) {
   final nextLevel = UserSession.getNextCefrLevel();
   await UserSession.setCefrLevel(nextLevel);
 }
+
 //NEW✨✨
 
       final nextIndex = levels.indexOf(currentLevel) + 1;
