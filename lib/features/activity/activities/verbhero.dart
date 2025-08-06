@@ -124,9 +124,8 @@ class _VerbHeroPageState extends State<VerbHeroPage>
       pointsScored: _score,
       totalPoints: _totalAttempts,
     );
-    UserProgressManager().addResult(result);
+   await UserProgressManager().addResult(result);
 
-    // ✅ Step 3: Check for CEFR level-up
     if (UserProgressManager().canLevelUpCEFR()) {
       final nextCefr = UserSession.getNextCefrLevel();
       await UserSession.setCefrLevel(nextCefr);

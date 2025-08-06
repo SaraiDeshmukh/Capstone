@@ -52,11 +52,11 @@ class UserProgressManager with ChangeNotifier {
   UserProgressManager._internal();
 
   final List<ActivityResult> _results = [];
-
-void addResult(ActivityResult result) async {
+Future<void> addResult(ActivityResult result) async {
   _results.add(result);
   await _saveResultsToPrefs();
   notifyListeners();
+
 }
 Future<void> _saveResultsToPrefs() async {
   final prefs = await SharedPreferences.getInstance();

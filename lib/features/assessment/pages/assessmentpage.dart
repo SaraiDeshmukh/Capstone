@@ -611,7 +611,7 @@ Widget _buildFeedbackIcon() {
                     Column(
                       children: [
                         Text(
-                          " Arrange the words to make a correct sentence!",
+                          " Arrange the words to make a correct sentence! Think carefully, you only get once chance.",
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 12),

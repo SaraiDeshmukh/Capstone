@@ -105,7 +105,7 @@ class SignUpPage extends StatelessWidget {
                         ),
                         child: Text(
                           'Create Account',
-                          style: GoogleFonts.raleway(fontSize: 16),
+                          style: GoogleFonts.lexend(fontSize: 16),
                         ),
                       );
                 },
@@ -118,7 +118,7 @@ class SignUpPage extends StatelessWidget {
                 },
                 child: Text(
                   'Already have an account? Sign In',
-                  style: GoogleFonts.raleway(color: Colors.black),
+                  style: GoogleFonts.lexend(color: Colors.black),
                 ),
               ),
             ],
@@ -146,7 +146,9 @@ class SignUpPage extends StatelessWidget {
           borderSide: BorderSide.none,
         ),
       ),
-      style: GoogleFonts.raleway(fontSize: 16, color: Colors.black),
+      style: GoogleFonts.lexend(fontSize: 16, color: Colors.black),
     );
   }
 }
+
+

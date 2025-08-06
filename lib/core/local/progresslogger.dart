@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:first_app/core/local/user_session.dart';
 
 Future<void> logActivityProgress({
   required String activity,
@@ -9,20 +9,22 @@ Future<void> logActivityProgress({
   required int total,
   required String level,
 }) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
+  final uid = UserSession.uid;
+
+  if (uid == null) return;
 
   await FirebaseFirestore.instance
       .collection('users')
-      .doc(user.uid)
+      .doc(uid)
       .collection('progress')
       .add({
-    'uid': user.uid,
+    'uid': uid,
     'activity': activity,
     'category': category,
     'wpm': wpm,
     'correct': correct,
     'total': total,
+    'accuracy': total > 0 ? correct / total : 0.0,
     'level': level,
     'timestamp': Timestamp.now(),
   });

@@ -181,9 +181,8 @@ void _levelUp() {
       pointsScored: correctAnswers,
       totalPoints: totalAttempts,
     );
-    UserProgressManager().addResult(result);
+   await UserProgressManager().addResult(result);
 
-   
     if (UserProgressManager().canLevelUpCEFR()) {
       final nextCefr = UserSession.getNextCefrLevel();
       await UserSession.setCefrLevel(nextCefr);

@@ -3,6 +3,122 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/local/user_session.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth_web/firebase_auth_web.dart';
+
+class PhoneOtpDialog extends StatefulWidget {
+  const PhoneOtpDialog({super.key});
+
+  @override
+  State<PhoneOtpDialog> createState() => _PhoneOtpDialogState();
+}
+
+class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
+  final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
+ dynamic _confirmationResult; // or ConfirmationResultPlatform? if you want to be strict
+  bool _otpSent = false;
+  bool _loading = false;
+
+ Future<void> sendOtp() async {
+  try {
+    setState(() => _loading = true);
+final authWeb = FirebaseAuthWeb.instance;
+final verifier = RecaptchaVerifier(
+  auth: authWeb,
+  container: 'recaptcha-container',
+  size: RecaptchaVerifierSize.compact,
+  theme: RecaptchaVerifierTheme.light,
+);
+
+final result = await FirebaseAuth.instance.signInWithPhoneNumber(
+  _phoneController.text.trim().replaceAll(RegExp(r'\s+'), ''),
+  verifier,
+);
+
+
+    setState(() {
+      _confirmationResult = result;
+      _otpSent = true;
+      _loading = false;
+    });
+  } on FirebaseAuthException catch (e) {
+    setState(() => _loading = false);
+    String message = 'Failed to send OTP';
+
+    if (e.code == 'too-many-requests') {
+      message = 'Service temporarily unavailable. Try again later.';
+    } else if (e.code == 'invalid-phone-number') {
+      message = 'Invalid phone number format.';
+    } else {
+      message = e.message ?? message;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  } catch (e) {
+    setState(() => _loading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Unexpected error: $e')),
+    );
+  }
+}
+
+  Future<void> verifyOtp() async {
+    try {
+      final userCredential = await _confirmationResult?.confirm(_otpController.text.trim());
+
+      if (userCredential != null) {
+        Navigator.pop(context); // Close dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('OTP verified. You are logged in!')),
+        );
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      }
+    } on FirebaseAuthException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('OTP verification failed: ${e.message ?? "Unknown error"}')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Sign In with OTP'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+             labelText: 'Phone Number (with +CountryCode)'
+            ),
+          ),
+          if (_otpSent)
+            TextField(
+              controller: _otpController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Enter OTP'),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _loading ? null : (_otpSent ? verifyOtp : sendOtp),
+          child: _loading
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(_otpSent ? 'Verify OTP' : 'Send OTP'),
+        ),
+      ],
+    );
+  }
+}
+
 
 class SignInPage extends StatelessWidget {
   const SignInPage({super.key});
@@ -43,7 +159,7 @@ class SignInPage extends StatelessWidget {
                     borderSide: BorderSide.none,
                   ),
                 ),
-                style: GoogleFonts.raleway(fontSize: 16, color: Colors.black),
+                style: GoogleFonts.lexend(fontSize: 16, color: Colors.black),
               ),
               const SizedBox(height: 20),
 
@@ -61,7 +177,7 @@ class SignInPage extends StatelessWidget {
                     borderSide: BorderSide.none,
                   ),
                 ),
-                style: GoogleFonts.raleway(fontSize: 16, color: Colors.black),
+                style: GoogleFonts.lexend(fontSize: 16, color: Colors.black),
               ),
               const SizedBox(height: 10),
 
@@ -69,10 +185,17 @@ class SignInPage extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () {},
+                  onPressed: () {
+  showDialog(
+    context: context,
+    builder: (context) {
+      return const PhoneOtpDialog();
+    },
+  );
+},
                   child: Text(
-                    'Forgot Password?',
-                    style: GoogleFonts.raleway(color: Colors.black),
+                    'Forgot Password? Get Phone OTP',
+                    style: GoogleFonts.lexend(color: Colors.black),
                   ),
                 ),
               ),
@@ -113,7 +236,7 @@ class SignInPage extends StatelessWidget {
                         ),
                         child: Text(
                           'Sign In',
-                          style: GoogleFonts.raleway(fontSize: 16),
+                          style: GoogleFonts.lexend(fontSize: 16),
                         ),
                       );
                 },
@@ -127,7 +250,7 @@ class SignInPage extends StatelessWidget {
                 },
                 child: Text(
                   "Don't have an account? Sign Up",
-                  style: GoogleFonts.raleway(color: Colors.black),
+                  style: GoogleFonts.lexend(color: Colors.black),
                 ),
               ),
 
@@ -138,7 +261,7 @@ class SignInPage extends StatelessWidget {
                 },
                 child: Text(
                   'Back to Home',
-                  style: GoogleFonts.raleway(color: Colors.black),
+                  style: GoogleFonts.lexend(color: Colors.black),
                 ),
               ),
             ],
@@ -148,3 +271,5 @@ class SignInPage extends StatelessWidget {
     );
   }
 }
+
+
