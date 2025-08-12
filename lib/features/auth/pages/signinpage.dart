@@ -16,56 +16,60 @@ class PhoneOtpDialog extends StatefulWidget {
 class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
- dynamic _confirmationResult; // or ConfirmationResultPlatform? if you want to be strict
+  dynamic
+  _confirmationResult; // or ConfirmationResultPlatform? if you want to be strict
   bool _otpSent = false;
   bool _loading = false;
 
- Future<void> sendOtp() async {
-  try {
-    setState(() => _loading = true);
-final authWeb = FirebaseAuthWeb.instance;
-final verifier = RecaptchaVerifier(
-  auth: authWeb,
-  container: 'recaptcha-container',
-  size: RecaptchaVerifierSize.compact,
-  theme: RecaptchaVerifierTheme.light,
-);
+  Future<void> sendOtp() async {
+    try {
+      setState(() => _loading = true);
+      final authWeb = FirebaseAuthWeb.instance;
+      final verifier = RecaptchaVerifier(
+        auth: authWeb,
+        container: 'recaptcha-container',
+        size: RecaptchaVerifierSize.compact,
+        theme: RecaptchaVerifierTheme.light,
+      );
 
-final result = await FirebaseAuth.instance.signInWithPhoneNumber(
-  _phoneController.text.trim().replaceAll(RegExp(r'\s+'), ''),
-  verifier,
-);
+      final result = await FirebaseAuth.instance.signInWithPhoneNumber(
+        '+91${_phoneController.text.trim()}',
+        verifier,
+      );
 
+      setState(() {
+        _confirmationResult = result;
+        _otpSent = true;
+        _loading = false;
+      });
+    } on FirebaseAuthException catch (e) {
+      setState(() => _loading = false);
+      String message = 'Failed to send OTP';
 
-    setState(() {
-      _confirmationResult = result;
-      _otpSent = true;
-      _loading = false;
-    });
-  } on FirebaseAuthException catch (e) {
-    setState(() => _loading = false);
-    String message = 'Failed to send OTP';
+      if (e.code == 'too-many-requests') {
+        message = 'Service temporarily unavailable. Try again later.';
+      } else if (e.code == 'invalid-phone-number') {
+        message = 'Invalid phone number format.';
+      } else {
+        message = e.message ?? message;
+      }
 
-    if (e.code == 'too-many-requests') {
-      message = 'Service temporarily unavailable. Try again later.';
-    } else if (e.code == 'invalid-phone-number') {
-      message = 'Invalid phone number format.';
-    } else {
-      message = e.message ?? message;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unexpected error: $e')));
     }
-
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  } catch (e) {
-    setState(() => _loading = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Unexpected error: $e')),
-    );
   }
-}
 
   Future<void> verifyOtp() async {
     try {
-      final userCredential = await _confirmationResult?.confirm(_otpController.text.trim());
+      final userCredential = await _confirmationResult?.confirm(
+        _otpController.text.trim(),
+      );
 
       if (userCredential != null) {
         Navigator.pop(context); // Close dialog
@@ -76,7 +80,11 @@ final result = await FirebaseAuth.instance.signInWithPhoneNumber(
       }
     } on FirebaseAuthException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('OTP verification failed: ${e.message ?? "Unknown error"}')),
+        SnackBar(
+          content: Text(
+            'OTP verification failed: ${e.message ?? "Unknown error"}',
+          ),
+        ),
       );
     }
   }
@@ -92,7 +100,7 @@ final result = await FirebaseAuth.instance.signInWithPhoneNumber(
             controller: _phoneController,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
-             labelText: 'Phone Number (with +CountryCode)'
+              labelText: 'Phone Number (with +CountryCode)',
             ),
           ),
           if (_otpSent)
@@ -110,15 +118,19 @@ final result = await FirebaseAuth.instance.signInWithPhoneNumber(
         ),
         ElevatedButton(
           onPressed: _loading ? null : (_otpSent ? verifyOtp : sendOtp),
-          child: _loading
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(_otpSent ? 'Verify OTP' : 'Send OTP'),
+          child:
+              _loading
+                  ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : Text(_otpSent ? 'Verify OTP' : 'Send OTP'),
         ),
       ],
     );
   }
 }
-
 
 class SignInPage extends StatelessWidget {
   const SignInPage({super.key});
@@ -186,13 +198,13 @@ class SignInPage extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () {
-  showDialog(
-    context: context,
-    builder: (context) {
-      return const PhoneOtpDialog();
-    },
-  );
-},
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return const PhoneOtpDialog();
+                      },
+                    );
+                  },
                   child: Text(
                     'Forgot Password? Get Phone OTP',
                     style: GoogleFonts.lexend(color: Colors.black),
@@ -221,7 +233,11 @@ class SignInPage extends StatelessWidget {
                           UserSession.cefrLevel =
                               'B1'; // default level for demo
 
-                          if(res)Navigator.pushReplacementNamed(context, '/dashboard');
+                          if (res)
+                            Navigator.pushReplacementNamed(
+                              context,
+                              '/dashboard',
+                            );
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
@@ -271,5 +287,3 @@ class SignInPage extends StatelessWidget {
     );
   }
 }
-
-
