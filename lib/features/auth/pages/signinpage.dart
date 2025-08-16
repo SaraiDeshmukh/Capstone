@@ -1,5 +1,6 @@
 import 'package:first_app/features/auth/provider/auth_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/local/user_session.dart';
@@ -161,8 +162,10 @@ class SignInPage extends StatelessWidget {
               // Email TextField
               TextField(
                 controller: emailController,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
-                  hintText: 'Email',
+                  hintText: 'Enter your Phone',
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -194,23 +197,23 @@ class SignInPage extends StatelessWidget {
               const SizedBox(height: 10),
 
               // Forgot Password
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return const PhoneOtpDialog();
-                      },
-                    );
-                  },
-                  child: Text(
-                    'Forgot Password? Get Phone OTP',
-                    style: GoogleFonts.lexend(color: Colors.black),
-                  ),
-                ),
-              ),
+              // Align(
+              //   alignment: Alignment.centerRight,
+              //   child: TextButton(
+              //     onPressed: () {
+              //       showDialog(
+              //         context: context,
+              //         builder: (context) {
+              //           return const PhoneOtpDialog();
+              //         },
+              //       );
+              //     },
+              //     child: Text(
+              //       'Forgot Password? Get Phone OTP',
+              //       style: GoogleFonts.lexend(color: Colors.black),
+              //     ),
+              //   ),
+              // ),
               const SizedBox(height: 20),
 
               // Sign In Button
@@ -233,11 +236,12 @@ class SignInPage extends StatelessWidget {
                           UserSession.cefrLevel =
                               'B1'; // default level for demo
 
-                          if (res)
+                          if (res) {
                             Navigator.pushReplacementNamed(
                               context,
                               '/dashboard',
                             );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
@@ -255,6 +259,50 @@ class SignInPage extends StatelessWidget {
                           style: GoogleFonts.lexend(fontSize: 16),
                         ),
                       );
+                },
+              ),
+              const SizedBox(height: 20),
+              Consumer<FirebaseAuthProvider>(
+                builder: (context, provider, _) {
+                  return ElevatedButton.icon(
+                    icon: Icon(Icons.login),
+                    label: Text('Sign in with Google'),
+                    onPressed: () async {
+                      try {
+                        final res =
+                            await provider
+                                .signInWithGoogleAndGetCalendarToken();
+                        if (res != null) {
+                          if (context.mounted) {
+                            UserSession.cefrLevel = 'A1'; // default level
+                            UserSession.studentName =
+                                res.user?.displayName ?? 'Learner';
+                            Navigator.pushReplacementNamed(
+                              context,
+                              '/dashboard',
+                            );
+                          }
+                        }
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Sign in failed: $error')),
+                          );
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 60,
+                        vertical: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 20),

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/local/user_session.dart';
@@ -35,7 +36,22 @@ class SignUpPage extends StatelessWidget {
               const SizedBox(height: 40),
               _buildTextField(controller: nameController, hint: 'Your Name'),
               const SizedBox(height: 20),
-              _buildTextField(controller: emailController, hint: 'Email'),
+              TextField(
+                controller: emailController,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  hintText: 'Enter your Phone',
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                style: GoogleFonts.lexend(fontSize: 16, color: Colors.black),
+              ),
               const SizedBox(height: 20),
               _buildTextField(
                 controller: passwordController,
@@ -112,6 +128,59 @@ class SignUpPage extends StatelessWidget {
               ),
 
               const SizedBox(height: 20),
+              Consumer<FirebaseAuthProvider>(
+                builder: (context, provider, _) {
+                  return ElevatedButton.icon(
+                    icon: Icon(Icons.login),
+                    label: Text('Sign in with Google'),
+                    onPressed: () async {
+                      try {
+                        final res =
+                            await provider
+                                .signInWithGoogleAndGetCalendarToken();
+                        if (res != null) {
+                          if (context.mounted) {
+                            UserSession.studentName =
+                                res.user?.displayName ?? 'Learner';
+                            UserSession.cefrLevel = 'A1'; // default level
+
+                            Navigator.pushReplacementNamed(
+                              context,
+                              '/dashboard',
+                            );
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Signed in as {account.displayName}',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Sign in failed: $error')),
+                          );
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 60,
+                        vertical: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
               TextButton(
                 onPressed: () {
                   Navigator.pop(context); // Back to Sign In
@@ -150,5 +219,3 @@ class SignUpPage extends StatelessWidget {
     );
   }
 }
-
-
