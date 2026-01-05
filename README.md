@@ -1,16 +1,30 @@
-# first_app
+# ReadFlow
 
-A new Flutter project.
+ReadFlow is an independently developed, research-informed reading platform designed to support more personalized and effective literacy instruction. The project explores how adaptive content sequencing and skill-weighted activities can improve reading comprehension and fluency by responding to how individual learners progress, rather than relying on rigid instructional templates.
 
-## Getting Started
 
-This project is a starting point for a Flutter application.
+## Impact and Use
+ReadFlow has been integrated into the curriculum of four schools in Amravati and the ReadItOut programme, reaching approximately 100 students across two cities. Preliminary usage data from a small group of regular users over a 10–12 week period showed consistent improvements in vocabulary breadth, reading accuracy, and fluency, particularly among students who initially struggled with foundational literacy.
 
-A few resources to get you started if this is your first Flutter project:
+The project and its implementation have also received coverage in a local newspaper.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Features
+- Adaptive reading and vocabulary activities  
+- Skill-weighted progression based on reading development research  
+- Structured content flow to support comprehension  
+- Progress summaries to support instructional feedback  
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Technologies Used
+- Flutter  
+- Dart  
+
+## What I Learned
+- Translating educational research into system design  
+- Designing adaptive learning flows for diverse learners  
+- Building and maintaining a real-world application used in schools  
+
+## Status
+ReadFlow is an active learning and research project and continues to evolve based on classroom feedback and ongoing observation.
+
+## Author
+Sarai
