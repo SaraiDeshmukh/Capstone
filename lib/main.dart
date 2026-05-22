@@ -1,5 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:first_app/core/local/user_session.dart';
+import 'package:first_app/core/local/progressmanager.dart';
+import 'package:first_app/core/theme/ds.dart';
 import 'package:first_app/features/auth/provider/auth_provider.dart';
 import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +10,6 @@ import 'package:provider/provider.dart';
 import 'features/auth/pages/signinpage.dart';
 import 'features/auth/pages/signup.dart';
 import 'features/assessment/pages/assessmentpage.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'features/activity/pages/activitiespage.dart';
 import 'features/dashboard/pages/dashboard.dart';
 import 'features/activity/activities/wordoftheday.dart';
@@ -20,6 +22,12 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => FirebaseAuthProvider()),
         ChangeNotifierProvider(create: (_) => UserSession()),
+        // UserProgressManager is a singleton ChangeNotifier — registering it
+        // here means context.watch<UserProgressManager>() rebuilds correctly
+        // anywhere in the tree when results are added or reset.
+        ChangeNotifierProvider<UserProgressManager>.value(
+          value: UserProgressManager(),
+        ),
       ],
       child: const ReadFlowApp(),
     ),
@@ -35,140 +43,230 @@ class ReadFlowApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'ReadFlow',
       theme: ThemeData(
+        scaffoldBackgroundColor: AppColors.pageBg,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.purple,
+          background: AppColors.pageBg,
+          surface: AppColors.surface,
+          primary: AppColors.purple,
+        ),
+        useMaterial3: true,
+        splashFactory: InkRipple.splashFactory,
         textTheme: TextTheme(
-          // League Spartan for headings
-          headlineLarge: GoogleFonts.leagueSpartan(
-            fontSize: 48,
-            fontWeight: FontWeight.w900,
-            color: Colors.black,
+          headlineLarge:  AppText.head(48),
+          headlineMedium: AppText.head(32),
+          headlineSmall:  AppText.head(24),
+          titleLarge:     AppText.head(20),
+          titleMedium:    AppText.head(17),
+          bodyLarge:      AppText.body(16),
+          bodyMedium:     AppText.body(14),
+          bodySmall:      AppText.body(12),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.purple,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
           ),
-          headlineMedium: GoogleFonts.leagueSpartan(
-            fontSize: 32,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.purple,
+            side: const BorderSide(color: AppColors.purple, width: 1.6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
           ),
-          // lexend for body text
-          bodyLarge: GoogleFonts.lexend(fontSize: 18, color: Colors.black),
-          bodyMedium: GoogleFonts.lexend(fontSize: 14, color: Colors.black),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: AppColors.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderSide: const BorderSide(color: AppColors.purple, width: 1.8),
+          ),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
         ),
       ),
       initialRoute: '/',
       routes: {
-        '/': (context) => const WelcomePage(),
-        '/signin': (context) => const SignInPage(),
-        '/signup': (context) => const SignUpPage(),
+        '/':           (context) => const WelcomePage(),
+        '/signin':     (context) => const SignInPage(),
+        '/signup':     (context) => const SignUpPage(),
         '/assessment': (context) => const UnifiedAssessmentStepper(),
         '/activities': (context) => const ActivitiesPage(),
-        '/dashboard': (context) => const LearningDashboard(),
+        '/dashboard':  (context) => const LearningDashboard(),
         '/wordoftheday': (context) => const WordOfTheDayPage(),
       },
     );
   }
 }
 
-class WelcomePage extends StatelessWidget {
+// ─────────────────────────────────────────────────────────────────────────────
+// WELCOME PAGE
+// ─────────────────────────────────────────────────────────────────────────────
+
+class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
 
   @override
+  State<WelcomePage> createState() => _WelcomePageState();
+}
+
+class _WelcomePageState extends State<WelcomePage>
+    with SingleTickerProviderStateMixin {
+  bool _isCheckingAuth = true;
+  late AnimationController _fadeCtrl;
+  late Animation<double>   _fadeAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))
+      ..forward();
+    _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAuth());
+  }
+
+  @override
+  void dispose() {
+    _fadeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkAuth() async {
+    if (!mounted) return;
+    await context.read<FirebaseAuthProvider>().handleGoogleRedirectResult();
+    if (!mounted) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await context.read<UserSession>().init();
+      if (mounted) Navigator.pushReplacementNamed(context, '/dashboard');
+      return;
+    }
+    if (mounted) setState(() => _isCheckingAuth = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    if (_isCheckingAuth) {
+      return Scaffold(
+        backgroundColor: AppColors.pageBg,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.purple),
+        ),
+      );
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF8ACBCC),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // "Welcome to" text
-              Text(
-                'Welcome to',
-                textAlign: TextAlign.center,
-                style: textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 16),
-              
-              // Logo/Image
-              Image.asset(
-                'assets/thereadflowlogo.png', 
-                height: 100, // Adjust size as needed
-                width: 100,  // Adjust size as needed
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(height: 16),
-              
-              // "ReadFlow" text
-              Text(
-                'ReadFlow',
-                textAlign: TextAlign.center,
-                style: textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 20),
-              
-              Text(
-                'The Personalized Reading Companion for Fluency.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 40),
+      backgroundColor: AppColors.pageBg,
+      body: SafeArea(
+        child: FadeTransition(
+          opacity: _fadeAnim,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(children: [
+              const SizedBox(height: 32),
 
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(context, '/signin');
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 40,
-                    vertical: 16,
+              // ── Hero ────────────────────────────────────────────────────────
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 24),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEDE9FE), Color(0xFFCCF5F2)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  boxShadow: AppShadows.card,
                 ),
-                child: Text('Get Started: Sign In', style: textTheme.bodyLarge),
-              ),
-              const SizedBox(height: 20),
-
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(context, '/assessment');
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 40,
-                    vertical: 16,
+                child: Column(children: [
+                  // Logo
+                  Container(
+                    width: 88, height: 88,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                      boxShadow: AppShadows.soft,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset('assets/thereadflowlogo.png', fit: BoxFit.cover),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
+                  const SizedBox(height: 20),
+                  Text('ReadFlow', style: AppText.head(34, color: AppColors.purple)),
+                  const SizedBox(height: 8),
+                  Text(
+                    'The personalised reading companion\nfor fluency',
+                    style: AppText.body(15, color: AppColors.inkSub),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                child: Text(
-                  'Start English Proficiency Assessment',
-                  style: textTheme.bodyLarge,
-                ),
+                ]),
               ),
 
-              const SizedBox(height: 60),
+              const SizedBox(height: 32),
+
+              // ── Feature pills ────────────────────────────────────────────────
+              Wrap(
+                spacing: 10, runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: const [
+                  AppPill('🎤 Read Aloud',   bg: AppColors.purpleLight, fg: AppColors.purple),
+                  AppPill('🧠 Comprehension', bg: AppColors.tealLight,   fg: AppColors.teal),
+                  AppPill('🔠 Spelling',      bg: AppColors.pinkLight,   fg: AppColors.pink),
+                  AppPill('📚 Vocabulary',    bg: AppColors.goldLight,   fg: AppColors.gold),
+                ],
+              ),
+
+              const SizedBox(height: 32),
+
+              // ── CTAs ─────────────────────────────────────────────────────────
+              AppPrimaryBtn(
+                label: 'Sign In',
+                icon: Icons.login_rounded,
+                onTap: () => Navigator.pushNamed(context, '/signin'),
+              ),
+              const SizedBox(height: 12),
+              AppOutlineBtn(
+                label: 'Take Proficiency Assessment',
+                icon: Icons.quiz_outlined,
+                onTap: () => Navigator.pushNamed(context, '/assessment'),
+              ),
+
+              const SizedBox(height: 36),
+
+              // ── Tagline ──────────────────────────────────────────────────────
               Text(
-                "Step by Step, Word by Word",
-                style: textTheme.bodyLarge!.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                '"Step by Step, Word by Word"',
+                style: AppText.head(15, color: AppColors.purple, w: FontWeight.w600),
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
-                "ReadFlow listens as you read aloud, offering real-time feedback and a learning path that adapts as you grow.\n"
-                "Whether you're just beginning to read, or need a little extra support; learning feels like playing with ReadFlow.\n"
-                "This is learning, reimagined.",
+                'ReadFlow listens as you read aloud, offering real-time '
+                'feedback and a learning path that adapts as you grow.\n'
+                'Learning feels like playing with ReadFlow.',
+                style: AppText.body(13, color: AppColors.inkSub),
                 textAlign: TextAlign.center,
-                style: textTheme.bodyMedium,
               ),
-            ],
+              const SizedBox(height: 36),
+            ]),
           ),
         ),
       ),

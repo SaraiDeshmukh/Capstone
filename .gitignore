@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase config — contains project credentials, do NOT commit
+# Add these to your CI secrets and copy them during the build step instead.
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

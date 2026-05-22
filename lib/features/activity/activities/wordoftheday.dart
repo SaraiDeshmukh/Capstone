@@ -4,6 +4,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/config/app_secrets.dart';
 
 class WordOfTheDayPage extends StatefulWidget {
   const WordOfTheDayPage({super.key});
@@ -23,6 +25,13 @@ class _WordOfTheDayPageState extends State<WordOfTheDayPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (FirebaseAuth.instance.currentUser == null) {
+        Navigator.pushReplacementNamed(context, '/signin');
+        return;
+      }
+    });
     _loadWordOfTheDay();
   }
 
@@ -92,7 +101,11 @@ class _WordOfTheDayPageState extends State<WordOfTheDayPage> {
   }
 
   Future<String> _fetchRandomWord() async {
-    const apiKey = 'gbjf5vcen4hf38v3ldspao5q2upjqj7s442xxri3vq6q2hhgn'; // Replace with your real API key
+    final apiKey = AppSecrets.wordnikApiKey;
+    if (apiKey.isEmpty) {
+      // Key not provided at build time — fall back gracefully.
+      return 'serendipity';
+    }
     final response = await http.get(
       Uri.parse('https://api.wordnik.com/v4/words.json/randomWord?api_key=$apiKey'),
     );

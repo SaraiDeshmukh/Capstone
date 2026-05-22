@@ -63,58 +63,42 @@ class FirebaseAuthProvider with ChangeNotifier {
   String? _accessToken;
   String? get accessToken => _accessToken;
 
-  Future<UserCredential?> signInWithGoogleAndGetCalendarToken() async {
-    _loading = true;
-    notifyListeners();
+  /// Initiates a Google sign-in redirect. The browser navigates to Google's
+  /// auth page; when it returns, [handleGoogleRedirectResult] picks up the
+  /// result. Using redirect instead of a popup avoids browser popup-blockers.
+  Future<void> signInWithGoogleRedirect() async {
+    final GoogleAuthProvider googleProvider = GoogleAuthProvider();
+    await FirebaseAuth.instance.signInWithRedirect(googleProvider);
+    // Browser navigates away — nothing more to do here.
+  }
 
+  /// Must be called once on app startup (before checking currentUser) so that
+  /// any pending redirect result is consumed and the new-user Firestore doc is
+  /// created when needed.
+  Future<UserCredential?> handleGoogleRedirectResult() async {
     try {
-      // 1. Authenticate with Firebase using Google Sign-In (Popup for Web)
-      final GoogleAuthProvider googleProvider = GoogleAuthProvider();
-      final FirebaseAuth auth = FirebaseAuth.instance;
-      final UserCredential userCredential = await auth.signInWithPopup(
-        googleProvider,
-      );
+      final result = await FirebaseAuth.instance.getRedirectResult();
+      if (result.user == null) return null;
 
-      // Check if the user is signed in and has an access token
-      if (userCredential.user != null) {
-        // final idToken = await userCredential.user!.getIdToken();
-        // print("User ID Token: $idToken");
-
-        final OAuthCredential? credential =
-            userCredential.credential as OAuthCredential?;
-        if (credential != null && credential.accessToken != null) {
-          if (userCredential.additionalUserInfo != null &&
-              userCredential.additionalUserInfo!.isNewUser) {
-            await FirebaseFirestore.instance
-                .collection('users')
-                .doc(userCredential.user!.uid)
-                .set({
-                  "email": userCredential.user!.email,
-                  "userName": userCredential.user!.displayName,
-                  "cefrLevel": 'A1',
-                });
-          }
-
-          _accessToken = credential.accessToken;
-          notifyListeners();
-          print("Google API Access Token: ${credential.accessToken}");
-          // You now have the access token that can be used to authenticate with Google APIs.
-          return userCredential;
-        } else {
-          print("Failed to get Google API Access Token from credential.");
-          return null;
-        }
-      } else {
-        print("Google Sign-In failed or user cancelled.");
-        return null;
+      // Create a Firestore profile for brand-new Google users.
+      if (result.additionalUserInfo?.isNewUser == true) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(result.user!.uid)
+            .set({
+              'email': result.user!.email,
+              'userName': result.user!.displayName ?? 'Learner',
+              'cefrLevel': 'A1',
+            });
       }
-    } catch (e) {
-      print("Error during Google Sign-In: $e");
 
-      return null;
-    } finally {
-      _loading = false;
+      _accessToken =
+          (result.credential as OAuthCredential?)?.accessToken;
       notifyListeners();
+      return result;
+    } catch (e) {
+      debugPrint('Error handling Google redirect result: $e');
+      return null;
     }
   }
 }

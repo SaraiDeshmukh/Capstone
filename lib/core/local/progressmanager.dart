@@ -87,12 +87,25 @@ Future<void> loadResultsFromPrefs() async {
     return getResultsByCategory(category).length;
   }
 
+  /// A category is considered mastered when the learner achieves ≥ 80% overall
+  /// accuracy across all their attempts in it. At least one attempt is required.
   bool isCategoryLeveledUp(SkillCategory category) {
-    return getCategoryAccuracy(category) >= 80 &&
-           getCategoryAttempts(category) >= 10;
+    if (getCategoryAttempts(category) == 0) return false;
+    return getCategoryAccuracy(category) >= 80;
   }
 
   bool canLevelUpCEFR() {
-    return SkillCategory.values.every((category) => isCategoryLeveledUp(category));
+    return SkillCategory.values
+        .every((category) => isCategoryLeveledUp(category));
+  }
+
+  /// Clears all in-memory results AND the SharedPreferences cache.
+  /// Called when the CEFR level changes so results from the previous
+  /// level don't carry over into the new level's progress tracking.
+  Future<void> resetResults() async {
+    _results.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('activityResults');
+    notifyListeners();
   }
 }
