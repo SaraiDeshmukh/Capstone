@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/daily_goal_service.dart';
 
 
 enum SkillCategory {
@@ -55,8 +56,9 @@ class UserProgressManager with ChangeNotifier {
 Future<void> addResult(ActivityResult result) async {
   _results.add(result);
   await _saveResultsToPrefs();
+  // Count every completed activity session toward today's daily goal.
+  await DailyGoalService.incrementActivity();
   notifyListeners();
-
 }
 Future<void> _saveResultsToPrefs() async {
   final prefs = await SharedPreferences.getInstance();
@@ -69,6 +71,9 @@ Future<void> loadResultsFromPrefs() async {
   final encoded = prefs.getStringList('activityResults') ?? [];
   _results.clear();
   _results.addAll(encoded.map((e) => ActivityResult.fromJson(jsonDecode(e))));
+  // Notify listeners so any Provider.watch subscribers (e.g. ProgressReportPage)
+  // rebuild automatically when results are restored from disk.
+  notifyListeners();
 }
 
   List<ActivityResult> getResultsByCategory(SkillCategory category) {
@@ -85,6 +90,12 @@ Future<void> loadResultsFromPrefs() async {
 
   int getCategoryAttempts(SkillCategory category) {
     return getResultsByCategory(category).length;
+  }
+
+  /// Returns how many times the user has completed a named activity.
+  /// Used by [RfActivityCard] to render the "✓ N×" completion badge.
+  int getCompletionCount(String activityName) {
+    return _results.where((r) => r.activityName == activityName).length;
   }
 
   /// A category is considered mastered when the learner achieves ≥ 80% overall

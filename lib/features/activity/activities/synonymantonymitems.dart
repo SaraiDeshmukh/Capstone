@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
+import '../../../core/theme/ds.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
-import '../../../core/local/progresslogger.dart'; 
+import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
 
 class SynAntMatchPage extends StatefulWidget {
@@ -49,9 +49,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
   }
 
   void _loadQuestionsForLevel(String level) {
-    final pool =
-        synAntQuestions.where((q) => q.level == level).toList()..shuffle();
-
+    final pool = synAntQuestions.where((q) => q.level == level).toList()..shuffle();
     setState(() {
       _questions = pool.take(10).toList();
       _currentIndex = 0;
@@ -68,12 +66,12 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
   void _checkAnswer(String selected, String correct) {
     setState(() {
       _hasAnswered = true;
-       totalAttempts++;
+      totalAttempts++;
       if (selected == correct) {
         _correctInARow++;
         _score++;
         _wasCorrect = true;
-        _feedback = 'Great job!';
+        _feedback = 'Brilliant! 🌟';
         _iconController.forward(from: 0);
         if (_correctInARow >= 10) {
           _showConfetti = true;
@@ -87,7 +85,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
       } else {
         _correctInARow = 0;
         _wasCorrect = false;
-        _feedback = 'Try again!';
+        _feedback = 'Not quite! Try again.';
         _iconController.forward(from: 0);
       }
     });
@@ -98,11 +96,9 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
       _hasAnswered = false;
       _feedback = '';
       _wasCorrect = false;
-
       if (_currentIndex < _questions.length - 1) {
         _currentIndex++;
       } else {
-        // Reshuffle the same 10 questions and continue
         _questions.shuffle();
         _currentIndex = 0;
       }
@@ -117,270 +113,300 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     });
   }
 
-void _levelUp() {
-  final idx = cefrLevels.indexOf(_currentLevel);
-  if (idx < cefrLevels.length - 1) {
-    final nextLevel = cefrLevels[idx + 1];
-
-    setState(() async {
-      // ✅ Log current level's performance
-      await logActivityProgress(
-        activity: 'Synonym & Antonym Match',
-        category: 'Vocabulary',
-        wpm: 0, // Not applicable
-        correct: _score,
-        total: totalAttempts,
-        level: _currentLevel,
-      );
-final result = ActivityResult(
-      activityName: 'Synonym & Antonym Match',
-      category: SkillCategory.Vocabulary,
-      pointsScored: _score,
-      totalPoints: totalAttempts,
-    );
-  await UserProgressManager().addResult(result);
-
-    if (UserProgressManager().canLevelUpCEFR()) {
-      final nextCefr = UserSession.getNextCefrLevel();
-      await UserSession.setCefrLevel(nextCefr);
+  void _levelUp() {
+    final idx = cefrLevels.indexOf(_currentLevel);
+    if (idx < cefrLevels.length - 1) {
+      final nextLevel = cefrLevels[idx + 1];
+      setState(() async {
+        await logActivityProgress(
+          activity: 'Synonym & Antonym Match',
+          category: 'Vocabulary',
+          wpm: 0,
+          correct: _score,
+          total: totalAttempts,
+          level: _currentLevel,
+        );
+        final result = ActivityResult(
+          activityName: 'Synonym & Antonym Match',
+          category: SkillCategory.Vocabulary,
+          pointsScored: _score,
+          totalPoints: totalAttempts,
+        );
+        await UserProgressManager().addResult(result);
+        if (UserProgressManager().canLevelUpCEFR()) {
+          final nextCefr = UserSession.getNextCefrLevel();
+          await UserSession.setCefrLevel(nextCefr);
+        }
+        _currentLevel = nextLevel;
+        await UserSession.setCefrLevel(nextLevel);
+        totalAttempts = 0;
+        _showLevelUp = false;
+        _loadQuestionsForLevel(_currentLevel);
+      });
     }
-      _currentLevel = nextLevel;
-      await UserSession.setCefrLevel(nextLevel);
-      UserSession.cefrLevel = nextLevel;
-
-      totalAttempts = 0; // Reset for new level
-      _showLevelUp = false;
-      _loadQuestionsForLevel(_currentLevel);
-    });
   }
-}
 
+  Widget _introScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
+              child: const Icon(Icons.compare_arrows_rounded, color: AppColors.teal, size: 38),
+            ),
+            const SizedBox(height: 18),
+            Text('Synonym & Antonym', style: AppText.head(24)),
+            const SizedBox(height: 8),
+            Text(
+              'Match words to their synonyms (same meaning) or antonyms (opposite meaning)!',
+              style: AppText.body(14, color: AppColors.inkSub),
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        _stepCard(Icons.visibility_rounded,   AppColors.purple, 'Read the word',  'See the target word on screen.'),
+        _stepCard(Icons.compare_arrows_rounded, AppColors.teal, 'Match it',       'Pick the synonym or antonym from the options.'),
+        _stepCard(Icons.stars_rounded,          AppColors.gold,  'Level up',       '10 correct in a row unlocks the next level!'),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.tealLight, borderRadius: BorderRadius.circular(AppRadius.md)),
+          child: Row(children: [
+            const AppIconBox(Icons.military_tech_rounded, color: AppColors.teal, size: 22, padding: 10),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
+              Text(_currentLevel, style: AppText.head(20, color: AppColors.teal)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        AppPrimaryBtn(
+          label: 'Start Game',
+          icon: Icons.play_arrow_rounded,
+          color: AppColors.teal,
+          onTap: () => setState(() => _showIntro = false),
+        ),
+        const SizedBox(height: 28),
+      ]),
+    );
+  }
 
-  Widget _buildPinkCard({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.all(16),
-      constraints: const BoxConstraints(maxWidth: 400),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFD6E8),
-        borderRadius: BorderRadius.circular(24),
+  Widget _stepCard(IconData icon, Color color, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+        child: Row(children: [
+          AppIconBox(icon, color: color, size: 22, padding: 11),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: AppText.head(14)),
+            const SizedBox(height: 3),
+            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
+          ])),
+        ]),
       ),
-      child: child,
+    );
+  }
+
+  Widget _levelUpScreen() => Scaffold(
+    backgroundColor: AppColors.pageBg,
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.glow(AppColors.gold),
+            ),
+            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
+          ),
+          const SizedBox(height: 32),
+          Text('Level Up!', style: AppText.head(36)),
+          const SizedBox(height: 10),
+          Text("Amazing vocab skills! 🌟",
+              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
+          const SizedBox(height: 28),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              boxShadow: AppShadows.card,
+            ),
+            child: Column(children: [
+              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
+              const SizedBox(height: 6),
+              Text(_currentLevel, style: AppText.head(52, color: AppColors.teal)),
+            ]),
+          ),
+          const SizedBox(height: 40),
+          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.teal, onTap: _levelUp),
+        ]),
+      ),
+    ),
+  );
+
+  Widget _activityScreen() {
+    final question = _questions[_currentIndex];
+    final shuffledOptions = [...question.options];
+    if (!shuffledOptions.contains(question.answer)) {
+      shuffledOptions[Random().nextInt(shuffledOptions.length)] = question.answer;
+    }
+    shuffledOptions.shuffle();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.pink.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
+              const SizedBox(width: 6),
+              Text('$_correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
+              const SizedBox(width: 6),
+              Text('$_score', style: AppText.head(13, color: AppColors.success)),
+            ]),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.full), boxShadow: AppShadows.soft),
+            child: Text('${_currentIndex + 1}/${_questions.length}', style: AppText.body(13, color: AppColors.inkSub)),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            AppPill('Pick the ${question.type}', bg: AppColors.tealLight, fg: AppColors.teal, icon: Icons.compare_arrows_rounded),
+            const SizedBox(height: 20),
+            Text(question.word, style: AppText.head(36, color: AppColors.ink), textAlign: TextAlign.center),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        if (!_hasAnswered)
+          ...shuffledOptions.map((opt) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GestureDetector(
+              onTap: () => _checkAnswer(opt, question.answer),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.border, width: 1.5),
+                  boxShadow: AppShadows.soft,
+                ),
+                child: Text(opt, style: AppText.head(16), textAlign: TextAlign.center),
+              ),
+            ),
+          )),
+        if (_hasAnswered) ...[
+          AnimatedBuilder(
+            animation: _iconController,
+            builder: (_, __) => Transform.scale(
+              scale: 0.88 + (_iconController.value * 0.12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: _wasCorrect ? AppColors.successLight : AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: (_wasCorrect ? AppColors.success : AppColors.error).withOpacity(0.28), width: 1.2),
+                ),
+                child: Row(children: [
+                  Icon(_wasCorrect ? Icons.star_rounded : Icons.refresh_rounded,
+                      color: _wasCorrect ? AppColors.success : AppColors.error, size: 28),
+                  const SizedBox(width: 12),
+                  Text(_feedback, style: AppText.head(14, color: _wasCorrect ? AppColors.success : AppColors.error)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            if (!_wasCorrect) ...[
+              Expanded(child: AppOutlineBtn(label: 'Retry', icon: Icons.refresh_rounded, color: AppColors.error, onTap: _retryQuestion)),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: AppPrimaryBtn(label: 'Next', icon: Icons.arrow_forward_rounded, color: AppColors.teal, onTap: _nextQuestion)),
+          ]),
+        ],
+        const SizedBox(height: 32),
+      ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showIntro) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFC77DFF),
-          foregroundColor: Colors.black,
-          title: Text(
-            'Synonym & Antonym Match (Level $_currentLevel)',
-            style: GoogleFonts.leagueSpartan(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
-          ),
-        ),
-        body: Center(
-          child: _buildPinkCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                const Text(
-                  'Match the word to the correct synonym or antonym.\n Remember, synonym means same meaning and antonym means opposite meaning.',
-                  style: TextStyle(fontSize: 16),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () => setState(() => _showIntro = false),
-                  child: const Text("Start Game"),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     if (_showConfetti) {
       return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFC77DFF),
-          foregroundColor: Colors.black,
-          title: Text(
-            '🎉 You did it!',
-            style: GoogleFonts.leagueSpartan(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
-          ),
-        ),
-        body: Center(
-          child: Lottie.asset(
-            'assets/confetti.json',
-            repeat: false,
-            width: 300,
-            height: 300,
-          ),
-        ),
+        backgroundColor: AppColors.pageBg,
+        body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-
-    if (_showLevelUp) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFC77DFF),
-          foregroundColor: Colors.black,
-          title: Text(
-            '🎉 Level Up!',
-            style: GoogleFonts.leagueSpartan(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
-          ),
-        ),
-        body: Center(
-          child: _buildPinkCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "Awesome work!",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "You've advanced to level $_currentLevel!",
-                  style: const TextStyle(fontSize: 18),
-                ),
-                const SizedBox(height: 30),
-                ElevatedButton(
-                  onPressed: _levelUp,
-                  child: const Text("Continue"),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final question = _questions[_currentIndex];
-    final shuffledOptions = [...question.options];
-    if (!shuffledOptions.contains(question.answer)) {
-      shuffledOptions[Random().nextInt(shuffledOptions.length)] =
-          question.answer;
-    }
-    shuffledOptions.shuffle();
-
+    if (_showLevelUp) return _levelUpScreen();
     return Scaffold(
-      backgroundColor: const Color(0xFFA0E7E5),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFC77DFF),
-        foregroundColor: Colors.black,
-        title: Text(
-          'Synonym & Antonym ($_currentLevel)',
-          style: GoogleFonts.leagueSpartan(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(
+        title: 'Synonym & Antonym',
+        subtitle: _showIntro ? null : 'Level $_currentLevel',
+        actions: _showIntro ? null : [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: AppPill(_currentLevel, bg: AppColors.tealLight, fg: AppColors.teal, icon: Icons.military_tech_outlined),
           ),
-        ),
+        ],
       ),
-      body: Center(
-        child: _buildPinkCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Pick the ${question.type}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Word: ${question.word}',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              if (!_hasAnswered)
-                ...shuffledOptions.map(
-                  (opt) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: ElevatedButton(
-                      onPressed: () => _checkAnswer(opt, question.answer),
-                      child: Text(opt),
-                    ),
-                  ),
-                ),
-              if (_hasAnswered) ...[
-                AnimatedBuilder(
-                  animation: _iconController,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: 1.0 + (_iconController.value * 0.5),
-                      child: Icon(
-                        _wasCorrect ? Icons.star : Icons.cancel,
-                        color: _wasCorrect ? Colors.yellow : Colors.red,
-                        size: 48,
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _feedback,
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: _wasCorrect ? Colors.green : Colors.red,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (!_wasCorrect)
-                      ElevatedButton(
-                        onPressed: _retryQuestion,
-                        child: const Text('Retry'),
-                      ),
-                    const SizedBox(width: 16),
-                    ElevatedButton(
-                      onPressed: _nextQuestion,
-                      child: const Text('Next'),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 24),
-              Text(
-                'Score: $_score | Streak: $_correctInARow',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-      ),
+      body: _showIntro ? _introScreen() : _activityScreen(),
     );
   }
 }

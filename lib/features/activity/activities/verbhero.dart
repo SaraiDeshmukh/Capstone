@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/ds.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
@@ -21,7 +21,7 @@ class _VerbHeroPageState extends State<VerbHeroPage>
   int _currentIndex = 0;
   int _score = 0;
   int _correctInARow = 0;
-  int _totalAttempts = 0; // NEW
+  int _totalAttempts = 0;
   bool _showInstructions = true;
   bool _hasAnswered = false;
   bool _wasCorrect = false;
@@ -47,9 +47,7 @@ class _VerbHeroPageState extends State<VerbHeroPage>
   }
 
   void _loadQuestions() {
-    final pool =
-        verbHeroQuestions.where((q) => q.level == _currentLevel).toList()
-          ..shuffle();
+    final pool = verbHeroQuestions.where((q) => q.level == _currentLevel).toList()..shuffle();
     _questions = pool.take(10).toList();
     _currentIndex = 0;
     _score = 0;
@@ -60,24 +58,19 @@ class _VerbHeroPageState extends State<VerbHeroPage>
 
   void _checkAnswer(String selected, String correct) {
     final isCorrect = selected == correct;
-    _totalAttempts++; // NEW
+    _totalAttempts++;
     setState(() {
       _hasAnswered = true;
       _wasCorrect = isCorrect;
-      
-
       if (isCorrect) {
         _correctInARow++;
         _score++;
-        _feedback = 'Great job!';
+        _feedback = 'Brilliant! 🌟';
         _iconController.forward(from: 0);
-
-        if (_correctInARow >= 10) {
-          _showLevelUp = true;
-        }
+        if (_correctInARow >= 10) _showLevelUp = true;
       } else {
         _correctInARow = 0;
-        _feedback = 'Oops! Try again.';
+        _feedback = 'Not quite — try again!';
         _iconController.forward(from: 0);
       }
     });
@@ -104,230 +97,315 @@ class _VerbHeroPageState extends State<VerbHeroPage>
     });
   }
 
- void _levelUp() async {
-  final idx = cefrLevels.indexOf(_currentLevel);
-  if (idx < cefrLevels.length - 1) {
-    // ✅ Step 1: Log this attempt
-    await logActivityProgress(
-      activity: 'Verb Hero',
-      category: 'Grammar',
-      wpm: 0,
-      correct: _score,
-      total: _totalAttempts,
-      level: _currentLevel,
-    );
-
-    // ✅ Step 2: Add to UserProgressManager
-    final result = ActivityResult(
-      activityName: 'Verb Hero',
-      category: SkillCategory.Grammar,
-      pointsScored: _score,
-      totalPoints: _totalAttempts,
-    );
-   await UserProgressManager().addResult(result);
-
-    if (UserProgressManager().canLevelUpCEFR()) {
-      final nextCefr = UserSession.getNextCefrLevel();
-      await UserSession.setCefrLevel(nextCefr);
+  void _levelUp() async {
+    final idx = cefrLevels.indexOf(_currentLevel);
+    if (idx < cefrLevels.length - 1) {
+      await logActivityProgress(
+        activity: 'Verb Hero',
+        category: 'Grammar',
+        wpm: 0,
+        correct: _score,
+        total: _totalAttempts,
+        level: _currentLevel,
+      );
+      final result = ActivityResult(
+        activityName: 'Verb Hero',
+        category: SkillCategory.Grammar,
+        pointsScored: _score,
+        totalPoints: _totalAttempts,
+      );
+      await UserProgressManager().addResult(result);
+      if (UserProgressManager().canLevelUpCEFR()) {
+        final nextCefr = UserSession.getNextCefrLevel();
+        await UserSession.setCefrLevel(nextCefr);
+      }
+      setState(() {
+        _currentLevel = cefrLevels[idx + 1];
+        _showLevelUp = false;
+        _score = 0;
+        _correctInARow = 0;
+        _totalAttempts = 0;
+        _loadQuestions();
+      });
     }
-
-    // ✅ Step 4: Continue with visual level-up
-    setState(() {
-      _currentLevel = cefrLevels[idx + 1];
-      UserSession.cefrLevel = _currentLevel;
-      _showLevelUp = false;
-      _score = 0;
-      _correctInARow = 0;
-      _totalAttempts = 0;
-      _loadQuestions();
-    });
   }
-} // changed whole void level up ✨✨
+
+  Widget _introScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFEDE9FE), Color(0xFFDCFCE7)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
+              child: const Icon(Icons.flash_on_rounded, color: AppColors.success, size: 38),
+            ),
+            const SizedBox(height: 18),
+            Text('Verb Hero', style: AppText.head(26)),
+            const SizedBox(height: 8),
+            Text(
+              'Read the sentence and choose the correct verb form to complete it!',
+              style: AppText.body(14, color: AppColors.inkSub),
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        _stepCard(Icons.menu_book_rounded, AppColors.purple, 'Read carefully', 'Look at the sentence with the blank.'),
+        _stepCard(Icons.touch_app_rounded, AppColors.success, 'Choose wisely', 'Pick the correct verb form.'),
+        _stepCard(Icons.stars_rounded,     AppColors.gold,   'Level up',      'Get 10 right in a row to advance!'),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(AppRadius.md)),
+          child: Row(children: [
+            const AppIconBox(Icons.military_tech_rounded, color: AppColors.success, size: 22, padding: 10),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
+              Text(_currentLevel, style: AppText.head(20, color: AppColors.success)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        AppPrimaryBtn(
+          label: 'Start Playing',
+          icon: Icons.play_arrow_rounded,
+          color: AppColors.success,
+          onTap: () => setState(() => _showInstructions = false),
+        ),
+        const SizedBox(height: 28),
+      ]),
+    );
+  }
+
+  Widget _stepCard(IconData icon, Color color, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+        child: Row(children: [
+          AppIconBox(icon, color: color, size: 22, padding: 11),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: AppText.head(14)),
+            const SizedBox(height: 3),
+            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _levelUpScreen() => Scaffold(
+    backgroundColor: AppColors.pageBg,
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.glow(AppColors.gold),
+            ),
+            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
+          ),
+          const SizedBox(height: 32),
+          Text('Level Up!', style: AppText.head(36)),
+          const SizedBox(height: 10),
+          Text("You're a Verb Hero! 🌟",
+              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
+          const SizedBox(height: 28),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFDCFCE7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              boxShadow: AppShadows.card,
+            ),
+            child: Column(children: [
+              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
+              const SizedBox(height: 6),
+              Text(_currentLevel, style: AppText.head(52, color: AppColors.success)),
+            ]),
+          ),
+          const SizedBox(height: 40),
+          AppPrimaryBtn(
+            label: 'Keep Going!',
+            icon: Icons.arrow_forward_rounded,
+            color: AppColors.success,
+            onTap: _levelUp,
+          ),
+        ]),
+      ),
+    ),
+  );
+
+  Widget _activityScreen() {
+    final question = _questions[_currentIndex];
+    final options = [...question.options]..shuffle();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        // Stats
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.pink.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
+              const SizedBox(width: 6),
+              Text('$_correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
+              const SizedBox(width: 6),
+              Text('$_score', style: AppText.head(13, color: AppColors.success)),
+            ]),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.full), boxShadow: AppShadows.soft),
+            child: Text('${_currentIndex + 1}/${_questions.length}', style: AppText.body(13, color: AppColors.inkSub)),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        // Sentence card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.border, width: 1.5),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AppPill('Fill the blank', bg: AppColors.successLight, fg: AppColors.success, icon: Icons.flash_on_rounded),
+            const SizedBox(height: 16),
+            Text(
+              question.sentence.replaceAll('___', '____'),
+              style: AppText.passage(20),
+              textAlign: TextAlign.left,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        if (!_hasAnswered)
+          ...options.map((opt) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GestureDetector(
+              onTap: () => _checkAnswer(opt, question.answer),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.border, width: 1.5),
+                  boxShadow: AppShadows.soft,
+                ),
+                child: Text(opt, style: AppText.head(16), textAlign: TextAlign.center),
+              ),
+            ),
+          )),
+        if (_hasAnswered) ...[
+          AnimatedBuilder(
+            animation: _iconController,
+            builder: (_, __) => Transform.scale(
+              scale: 0.88 + (_iconController.value * 0.12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: _wasCorrect ? AppColors.successLight : AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: (_wasCorrect ? AppColors.success : AppColors.error).withOpacity(0.28),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(children: [
+                  Icon(
+                    _wasCorrect ? Icons.star_rounded : Icons.refresh_rounded,
+                    color: _wasCorrect ? AppColors.success : AppColors.error,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _feedback,
+                    style: AppText.head(14, color: _wasCorrect ? AppColors.success : AppColors.error),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            if (!_wasCorrect) ...[
+              Expanded(child: AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, color: AppColors.error, onTap: _retry)),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: AppPrimaryBtn(label: 'Next', icon: Icons.arrow_forward_rounded, color: AppColors.success, onTap: _nextQuestion)),
+          ]),
+        ],
+        const SizedBox(height: 32),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUp) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          title: Text(
-            '🎉 Level Up! ($_currentLevel)',
-            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
-          ),
-          backgroundColor: const Color(0xFFC77DFF),
-        ),
-        body: Center(
-          child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.pink.shade100,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "Awesome work!",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "You've advanced to level $_currentLevel!",
-                  style: const TextStyle(fontSize: 18),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: _levelUp,
-                  child: const Text("Continue"),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_showInstructions) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          title: Text(
-            "Verb Hero ($_currentLevel)",
-            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
-          ),
-          backgroundColor: const Color(0xFFC77DFF),
-        ),
-        body: Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            margin: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.pink.shade100,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "Welcome to Verb Hero!",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Read the sentence carefully. Choose the correct verb form to complete it.\n\nGet 10 right in a row to level up!',
-                  style: TextStyle(fontSize: 18),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 30),
-                ElevatedButton(
-                  onPressed: () => setState(() => _showInstructions = false),
-                  child: const Text('Start Playing'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final question = _questions[_currentIndex];
-    final options = [...question.options]..shuffle();
-
+    if (_showLevelUp) return _levelUpScreen();
     return Scaffold(
-      backgroundColor: const Color(0xFFA0E7E5),
-      appBar: AppBar(
-        title: Text(
-          'Verb Hero ($_currentLevel)',
-          style: GoogleFonts.leagueSpartan(),
-        ),
-        backgroundColor: const Color(0xFFC77DFF),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.pink.shade100,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  question.sentence.replaceAll('___', '____'),
-                  style: const TextStyle(fontSize: 20),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                if (!_hasAnswered)
-                  ...options.map(
-                    (opt) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: ElevatedButton(
-                        onPressed: () => _checkAnswer(opt, question.answer),
-                        child: Text(opt),
-                      ),
-                    ),
-                  ),
-                if (_hasAnswered)
-                  Column(
-                    children: [
-                      AnimatedBuilder(
-                        animation: _iconController,
-                        builder: (context, child) {
-                          return Transform.scale(
-                            scale: 1.0 + (_iconController.value * 0.5),
-                            child: Icon(
-                              _wasCorrect ? Icons.star : Icons.cancel,
-                              color: _wasCorrect ? Colors.yellow : Colors.red,
-                              size: 48,
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _feedback,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: _wasCorrect ? Colors.green : Colors.red,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (!_wasCorrect)
-                            ElevatedButton(
-                              onPressed: _retry,
-                              child: const Text("Try Again"),
-                            ),
-                          if (!_wasCorrect) const SizedBox(width: 16),
-                          ElevatedButton(
-                            onPressed: _nextQuestion,
-                            child: const Text("Next"),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 30),
-                Text(
-                  'Score: $_score |  Streak: $_correctInARow',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(
+        title: 'Verb Hero',
+        subtitle: _showInstructions ? null : 'Level $_currentLevel',
+        actions: _showInstructions
+            ? null
+            : [
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: AppPill(_currentLevel,
+                      bg: AppColors.successLight,
+                      fg: AppColors.success,
+                      icon: Icons.military_tech_outlined),
                 ),
               ],
-            ),
-          ),
-        ),
       ),
+      body: _showInstructions ? _introScreen() : _activityScreen(),
     );
   }
 }

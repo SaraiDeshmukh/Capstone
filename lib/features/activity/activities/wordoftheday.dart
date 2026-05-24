@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/config/app_secrets.dart';
+import '../../../core/theme/ds.dart';
 
 class WordOfTheDayPage extends StatefulWidget {
   const WordOfTheDayPage({super.key});
@@ -103,7 +103,6 @@ class _WordOfTheDayPageState extends State<WordOfTheDayPage> {
   Future<String> _fetchRandomWord() async {
     final apiKey = AppSecrets.wordnikApiKey;
     if (apiKey.isEmpty) {
-      // Key not provided at build time — fall back gracefully.
       return 'serendipity';
     }
     final response = await http.get(
@@ -128,58 +127,121 @@ class _WordOfTheDayPageState extends State<WordOfTheDayPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFA0E7E5), // Blue background
-      appBar: AppBar(
-        title: Text('Word of the Day',
-            style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFFC77DFF),
-        foregroundColor: Colors.black,
-      ),
-      body: Center(
-        child: isLoading
-            ? const CircularProgressIndicator()
-            : Container(
-                padding: const EdgeInsets.all(24),
-                margin: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFB5E8), // Pink box
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(title: 'Word of the Day'),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
+          : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // Hero word card
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFCCF5F2), Color(0xFFFEF3C7)],
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    boxShadow: AppShadows.card,
+                  ),
+                  child: Column(children: [
+                    Container(
+                      width: 64, height: 64,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        shape: BoxShape.circle,
+                        boxShadow: AppShadows.glow(AppColors.teal),
+                      ),
+                      child: const Icon(Icons.auto_awesome_rounded, color: AppColors.teal, size: 30),
+                    ),
+                    const SizedBox(height: 16),
+                    AppPill("Today's Word", bg: AppColors.tealLight, fg: AppColors.teal, icon: Icons.calendar_today_rounded),
+                    const SizedBox(height: 14),
                     Text(
                       word,
-                      style: const TextStyle(
-                          fontSize: 28, fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: _speakWord,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.yellow,
-                        foregroundColor: Colors.black,
-                      ),
-                      child: const Text('🔊 Hear Word'),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      '📖 Definition:\n$definition',
-                      style: const TextStyle(fontSize: 18),
+                      style: AppText.head(38, color: AppColors.ink),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      '📝 Example:\n$example',
-                      style: const TextStyle(fontSize: 18),
-                      textAlign: TextAlign.center,
+                    GestureDetector(
+                      onTap: _speakWord,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          boxShadow: AppShadows.glow(AppColors.teal),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.volume_up_rounded, color: Colors.white, size: 20),
+                          const SizedBox(width: 8),
+                          Text('Hear it', style: AppText.head(14, color: Colors.white)),
+                        ]),
+                      ),
                     ),
-                  ],
+                  ]),
                 ),
-              ),
+                const SizedBox(height: 20),
+                // Definition card
+                _infoCard(
+                  icon: Icons.menu_book_rounded,
+                  color: AppColors.purple,
+                  label: 'Definition',
+                  content: definition,
+                ),
+                const SizedBox(height: 14),
+                // Example card
+                _infoCard(
+                  icon: Icons.format_quote_rounded,
+                  color: AppColors.gold,
+                  label: 'Example',
+                  content: example,
+                ),
+                const SizedBox(height: 28),
+                // Refresh button
+                AppOutlineBtn(
+                  label: 'Load New Word',
+                  icon: Icons.refresh_rounded,
+                  color: AppColors.teal,
+                  onTap: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    final today = DateTime.now().toIso8601String().split('T').first;
+                    await prefs.remove('word_of_the_day_$today');
+                    _loadWordOfTheDay();
+                  },
+                ),
+                const SizedBox(height: 32),
+              ]),
+            ),
+    );
+  }
+
+  Widget _infoCard({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required String content,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border, width: 1.5),
+        boxShadow: AppShadows.soft,
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          AppIconBox(icon, color: color, size: 18, padding: 9),
+          const SizedBox(width: 10),
+          Text(label, style: AppText.head(14, color: color)),
+        ]),
+        const SizedBox(height: 12),
+        Text(content, style: AppText.body(15, color: AppColors.ink)),
+      ]),
     );
   }
 }
-

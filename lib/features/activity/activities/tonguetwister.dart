@@ -3,8 +3,8 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/progresslogger.dart';
+import '../../../core/theme/ds.dart';
 
 class TongueTwisterChallenge extends StatefulWidget {
   const TongueTwisterChallenge({super.key});
@@ -32,9 +32,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   int _correctInARow = 0;
   int _score = 0;
   int _currentIndex = 0;
-  int _matchedWords = 0;
-  int _totalWords = 0;
-  int totalAttempts = 0; // NEW: to count total questions attempted
+  int totalAttempts = 0;
   String _currentLevel = UserSession.cefrLevel;
 
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -69,7 +67,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     _wps = 0;
     _submitted = false;
     _passed = false;
-     totalAttempts = 0; // ✅ Reset on new level
+    totalAttempts = 0;
   }
 
   Future<void> _initSpeech() async {
@@ -86,8 +84,6 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   }
 
   Future<void> _startChallenge() async {
-    final text = _twisters[_currentIndex].text;
-
     final available = await _speech.initialize();
     if (!available) return;
 
@@ -119,7 +115,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   void _evaluate() {
     final target = _twisters[_currentIndex].text;
     final duration = DateTime.now().difference(_startTime ?? DateTime.now());
-totalAttempts++; // ✅ Count every attempt
+    totalAttempts++;
 
     List<String> spokenWords =
         _spokenText
@@ -153,6 +149,7 @@ totalAttempts++; // ✅ Count every attempt
     if (_passed) {
       _correctInARow++;
       _score++;
+      _iconController.forward(from: 0);
       if (_correctInARow >= 10) _levelUp();
     } else {
       _correctInARow = 0;
@@ -170,311 +167,382 @@ totalAttempts++; // ✅ Count every attempt
     });
   }
 
-Future<void> _levelUp() async {
-  int index = levels.indexOf(_currentLevel);
-  if (index < levels.length - 1) {
-    final nextLevel = levels[index + 1];
+  Future<void> _levelUp() async {
+    int index = levels.indexOf(_currentLevel);
+    if (index < levels.length - 1) {
+      final nextLevel = levels[index + 1];
 
-    // ✅ Log progress BEFORE changing the level
-    await logActivityProgress(
-      activity: 'Tongue Twister Challenge',
-      category: 'Reading Fluency',
-      correct: _score,
-      total: totalAttempts,
-      level: _currentLevel,
-      wpm: 0,
-    );
+      await logActivityProgress(
+        activity: 'Tongue Twister Challenge',
+        category: 'Reading Fluency',
+        correct: _score,
+        total: totalAttempts,
+        level: _currentLevel,
+        wpm: 0,
+      );
 
-    // 🔄 Update CEFR level
-    _currentLevel = nextLevel;
-    await UserSession.setCefrLevel(nextLevel);
+      _currentLevel = nextLevel;
+      await UserSession.setCefrLevel(nextLevel);
 
-    // 🔁 Reset for new level
-    setState(() {
-      totalAttempts = 0;
-      _score = 0;
-      _correctInARow = 0;
-      _showLevelUpScreen = true;
-      _loadTwisters();
-    });
+      setState(() {
+        totalAttempts = 0;
+        _score = 0;
+        _correctInARow = 0;
+        _showLevelUpScreen = true;
+        _loadTwisters();
+      });
+    }
   }
-}
-
 
   double _ttsRateForLevel(String level) {
     switch (level) {
-      case 'A1':
-        return 0.45;
-      case 'A2':
-        return 0.5;
-      case 'B1':
-        return 0.55;
-      case 'B2':
-        return 0.6;
-      case 'C1':
-        return 0.65;
-      case 'C2':
-        return 0.7;
-      default:
-        return 0.5;
+      case 'A1': return 0.45;
+      case 'A2': return 0.5;
+      case 'B1': return 0.55;
+      case 'B2': return 0.6;
+      case 'C1': return 0.65;
+      case 'C2': return 0.7;
+      default:   return 0.5;
     }
   }
 
   double _ttsPitchForLevel(String level) {
     switch (level) {
-      case 'A1':
-        return 1.2;
-      case 'A2':
-        return 1.1;
-      case 'B1':
-        return 1.0;
-      case 'B2':
-        return 0.95;
-      case 'C1':
-        return 0.9;
-      case 'C2':
-        return 0.85;
-      default:
-        return 1.0;
+      case 'A1': return 1.2;
+      case 'A2': return 1.1;
+      case 'B1': return 1.0;
+      case 'B2': return 0.95;
+      case 'C1': return 0.9;
+      case 'C2': return 0.85;
+      default:   return 1.0;
     }
+  }
+
+  Widget _introScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
+              child: const Icon(Icons.record_voice_over_rounded, color: AppColors.pink, size: 38),
+            ),
+            const SizedBox(height: 18),
+            Text('Tongue Twister', style: AppText.head(26)),
+            const SizedBox(height: 8),
+            Text(
+              'Listen, then speak each tongue twister clearly and quickly!',
+              style: AppText.body(14, color: AppColors.inkSub),
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        _stepCard(Icons.volume_up_rounded,        AppColors.teal, 'Hear it first', 'Tap the speaker to hear how it sounds.'),
+        _stepCard(Icons.mic_rounded,               AppColors.pink, 'Say it aloud',  'Tap the mic and read the twister clearly.'),
+        _stepCard(Icons.speed_rounded,             AppColors.gold, 'Get 80%+',      'Match at least 80% of words to pass!'),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.pinkLight, borderRadius: BorderRadius.circular(AppRadius.md)),
+          child: Row(children: [
+            const AppIconBox(Icons.military_tech_rounded, color: AppColors.pink, size: 22, padding: 10),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
+              Text(_currentLevel, style: AppText.head(20, color: AppColors.pink)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        AppPrimaryBtn(
+          label: 'Start Activity',
+          icon: Icons.play_arrow_rounded,
+          color: AppColors.pink,
+          onTap: () => setState(() => _showIntro = false),
+        ),
+        const SizedBox(height: 28),
+      ]),
+    );
+  }
+
+  Widget _stepCard(IconData icon, Color color, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+        child: Row(children: [
+          AppIconBox(icon, color: color, size: 22, padding: 11),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: AppText.head(14)),
+            const SizedBox(height: 3),
+            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _levelUpScreen() => Scaffold(
+    backgroundColor: AppColors.pageBg,
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.glow(AppColors.gold),
+            ),
+            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
+          ),
+          const SizedBox(height: 32),
+          Text('Level Up!', style: AppText.head(36)),
+          const SizedBox(height: 10),
+          Text('Fluency champion! 🌟', style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
+          const SizedBox(height: 28),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              boxShadow: AppShadows.card,
+            ),
+            child: Column(children: [
+              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
+              const SizedBox(height: 6),
+              Text(_currentLevel, style: AppText.head(52, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(height: 40),
+          AppPrimaryBtn(
+            label: 'Keep Going!',
+            icon: Icons.arrow_forward_rounded,
+            color: AppColors.pink,
+            onTap: () {
+              _loadTwisters();
+              setState(() {
+                _showLevelUpScreen = false;
+                _showIntro = true;
+              });
+            },
+          ),
+        ]),
+      ),
+    ),
+  );
+
+  Widget _activityScreen() {
+    final twister = _twisters[_currentIndex];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        // Stats row
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.pink.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
+              const SizedBox(width: 6),
+              Text('$_correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
+              const SizedBox(width: 6),
+              Text('$_score', style: AppText.head(13, color: AppColors.success)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        // Twister card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            AppPill('Speak clearly!', bg: AppColors.pinkLight, fg: AppColors.pink, icon: Icons.record_voice_over_rounded),
+            const SizedBox(height: 20),
+            Text(
+              twister.text,
+              style: AppText.passage(20),
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        // Mic + TTS buttons
+        Row(children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: _isListening ? _stopChallenge : _startChallenge,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  gradient: _isListening
+                      ? LinearGradient(colors: [AppColors.error, AppColors.error.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight)
+                      : LinearGradient(colors: [AppColors.pink, AppColors.pink.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: AppShadows.glow(_isListening ? AppColors.error : AppColors.pink),
+                ),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 22),
+                  const SizedBox(width: 8),
+                  Text(_isListening ? 'Stop' : 'Start Speaking', style: AppText.head(15, color: Colors.white)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: () => _speak(twister.text),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.tealLight,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.teal.withOpacity(0.3), width: 1.5),
+              ),
+              child: const Icon(Icons.volume_up_rounded, color: AppColors.teal, size: 24),
+            ),
+          ),
+        ]),
+        if (_spokenText.isNotEmpty || _submitted) ...[
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.border, width: 1.5),
+              boxShadow: AppShadows.soft,
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('You said:', style: AppText.body(13, color: AppColors.inkSub)),
+              const SizedBox(height: 6),
+              Text(_spokenText.isEmpty ? '…' : _spokenText, style: AppText.body(15, color: AppColors.ink)),
+              if (_submitted) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: (_accuracy >= 80 ? AppColors.successLight : AppColors.errorLight),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      '${_accuracy.toStringAsFixed(0)}% matched',
+                      style: AppText.head(13, color: _accuracy >= 80 ? AppColors.success : AppColors.error),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: AppColors.tealLight, borderRadius: BorderRadius.circular(AppRadius.sm)),
+                    child: Text('${_wps.toStringAsFixed(1)} wps', style: AppText.head(13, color: AppColors.teal)),
+                  ),
+                ]),
+              ],
+            ]),
+          ),
+        ],
+        if (_submitted) ...[
+          const SizedBox(height: 16),
+          AnimatedBuilder(
+            animation: _iconController,
+            builder: (_, __) => Transform.scale(
+              scale: 0.88 + (_iconController.value * 0.12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: _passed ? AppColors.successLight : AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: (_passed ? AppColors.success : AppColors.error).withOpacity(0.28), width: 1.2),
+                ),
+                child: Row(children: [
+                  Icon(_passed ? Icons.star_rounded : Icons.refresh_rounded,
+                      color: _passed ? AppColors.success : AppColors.error, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(
+                    _passed ? 'Great fluency! 🌟' : 'Oops! Try again to improve!',
+                    style: AppText.head(14, color: _passed ? AppColors.success : AppColors.error),
+                  )),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            if (!_passed) ...[
+              Expanded(child: AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, color: AppColors.error, onTap: _startChallenge)),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: AppPrimaryBtn(label: 'Next', icon: Icons.arrow_forward_rounded, color: AppColors.pink, onTap: _next)),
+          ]),
+        ],
+        const SizedBox(height: 32),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUpScreen) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('🌟 Level Up!'),
-          backgroundColor: const Color(0xFFC77DFF),
-        ),
-        body: Container(
-          color: const Color(0xFFA0E7E5),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFB5E8),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Amazing!",
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "You've reached level $_currentLevel!",
-                    style: const TextStyle(fontSize: 18),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.yellow,
-                      foregroundColor: Colors.black,
-                    ),
-                    onPressed: () {
-                      _loadTwisters();
-                      setState(() {
-                        _showLevelUpScreen = false;
-                        _showIntro = true;
-                      });
-                    },
-                    child: const Text("Continue"),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final twister = _twisters[_currentIndex];
-
+    if (_showLevelUpScreen) return _levelUpScreen();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Tongue Twister Challenge ($_currentLevel)',
-          style: GoogleFonts.leagueSpartan(),
-        ),
-        backgroundColor: const Color(0xFFC77DFF),
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(
+        title: 'Tongue Twister',
+        subtitle: _showIntro ? null : 'Level $_currentLevel',
+        actions: _showIntro ? null : [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: AppPill(_currentLevel, bg: AppColors.pinkLight, fg: AppColors.pink, icon: Icons.military_tech_outlined),
+          ),
+        ],
       ),
-      body: Container(
-        color: const Color(0xFFA0E7E5),
-        child: Center(
-          child:
-              _showIntro
-                  ? Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFB5E8),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'Listen and repeat each tongue twister clearly and quickly!',
-                          style: TextStyle(fontSize: 20),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.yellow,
-                            foregroundColor: Colors.black,
-                          ),
-                          onPressed: () => setState(() => _showIntro = false),
-                          child: const Text('Start Activity'),
-                        ),
-                      ],
-                    ),
-                  )
-                  : Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 20,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFB5E8),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      width: MediaQuery.of(context).size.width * 0.85,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            twister.text,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.yellow,
-                                  foregroundColor: Colors.black,
-                                ),
-                                icon: const Icon(Icons.mic),
-                                label: Text(_isListening ? 'Stop' : 'Start'),
-                                onPressed:
-                                    _isListening
-                                        ? _stopChallenge
-                                        : _startChallenge,
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.yellow,
-                                  foregroundColor: Colors.black,
-                                ),
-                                icon: const Icon(Icons.volume_up),
-                                label: const Text('Hear it'),
-                                onPressed: () => _speak(twister.text),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          if (_spokenText.isNotEmpty || _submitted)
-                            Column(
-                              children: [
-                                Text(
-                                  '🔊 You said: $_spokenText',
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 10),
-                                if (_submitted)
-                                  Text(
-                                    'Matched ${_accuracy.toStringAsFixed(0)}% of words!',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                Text(
-                                  'Speed: ${_wps.toStringAsFixed(2)} words/sec',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          if (_submitted)
-                            Column(
-                              children: [
-                                const SizedBox(height: 16),
-                                Text(
-                                  _passed
-                                      ? 'Great job! Want to try the next one?'
-                                      : 'Oops! Try again to improve!',
-                                  style: TextStyle(
-                                    color: _passed ? Colors.green : Colors.red,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                AnimatedBuilder(
-                                  animation: _iconController,
-                                  builder: (context, child) {
-                                    return Transform.scale(
-                                      scale:
-                                          1.0 + (_iconController.value * 0.5),
-                                      child: Icon(
-                                        _passed ? Icons.star : Icons.cancel,
-                                        color:
-                                            _passed
-                                                ? Colors.yellow
-                                                : Colors.red,
-                                        size: 44,
-                                      ),
-                                    );
-                                  },
-                                ),
-                                const SizedBox(height: 10),
-                                const SizedBox(height: 12),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (!_passed)
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.yellow,
-                                          foregroundColor: Colors.black,
-                                        ),
-                                        onPressed: _startChallenge,
-                                        child: const Text('Try Again'),
-                                      ),
-                                    const SizedBox(width: 10),
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.yellow,
-                                        foregroundColor: Colors.black,
-                                      ),
-                                      onPressed: _next,
-                                      child: const Text('Next'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Score: $_score   |   Correct in a row: $_correctInARow',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-        ),
-      ),
+      body: _showIntro ? _introScreen() : _activityScreen(),
     );
   }
 }

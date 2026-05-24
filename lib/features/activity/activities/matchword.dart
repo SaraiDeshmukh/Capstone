@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import '../../../core/theme/ds.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/local/progresslogger.dart';
 
@@ -13,7 +13,8 @@ class MatchTheWordPage extends StatefulWidget {
   State<MatchTheWordPage> createState() => _MatchTheWordPageState();
 }
 
-class _MatchTheWordPageState extends State<MatchTheWordPage> {
+class _MatchTheWordPageState extends State<MatchTheWordPage>
+    with SingleTickerProviderStateMixin {
   final FlutterTts tts = FlutterTts();
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   late String currentLevel;
@@ -26,11 +27,23 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   bool showFeedback = false;
   bool correct = false;
 
+  late AnimationController _iconController;
+
   @override
   void initState() {
     super.initState();
     currentLevel = UserSession.cefrLevel;
     _loadQuestions();
+    _iconController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+  }
+
+  @override
+  void dispose() {
+    _iconController.dispose();
+    super.dispose();
   }
 
   void _loadQuestions() {
@@ -50,42 +63,33 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
   }
 
   void _checkAnswer(String selected) {
-     totalAttempts++; // ✅ track each attempt
+    totalAttempts++;
     final current = currentPool[currentIndex];
     final isCorrect = selected == current.answer;
-
     setState(() {
       showFeedback = true;
       correct = isCorrect;
       if (isCorrect) {
         correctInARow++;
         score++;
-        // 🔥 Log progress
-        UserProgressManager().addResult(
-          ActivityResult(
-            activityName: 'Match the Word',
-            category: SkillCategory.Spelling,
-            pointsScored: 1,
-            totalPoints: 1,
-          ),
-        );
-        if (correctInARow >= 10) {
-          _levelUp();
-          return;
-        }
+        UserProgressManager().addResult(ActivityResult(
+          activityName: 'Match the Word',
+          category: SkillCategory.Spelling,
+          pointsScored: 1,
+          totalPoints: 1,
+        ));
+        if (correctInARow >= 10) _levelUp();
       } else {
         correctInARow = 0;
-        // 🔥 Log wrong attempt
-        UserProgressManager().addResult(
-          ActivityResult(
-            activityName: 'Match the Word',
-            category: SkillCategory.Spelling,
-            pointsScored: 0,
-            totalPoints: 1,
-          ),
-        );
+        UserProgressManager().addResult(ActivityResult(
+          activityName: 'Match the Word',
+          category: SkillCategory.Spelling,
+          pointsScored: 0,
+          totalPoints: 1,
+        ));
       }
     });
+    _iconController.forward(from: 0);
   }
 
   void _nextQuestion() {
@@ -103,214 +107,329 @@ class _MatchTheWordPageState extends State<MatchTheWordPage> {
     final idx = levels.indexOf(currentLevel);
     if (idx < levels.length - 1) {
       final newLevel = levels[idx + 1];
-         
-          // ✅ Firestore logging
-    await logActivityProgress(
-      activity: 'Match the Word',
-      category: 'Spelling',
-      wpm: 0,
-      correct: score,
-      total: totalAttempts,
-      level: currentLevel,
-    );
-    final result = ActivityResult(
-      activityName: 'Match the Word',
-      category: SkillCategory.Spelling,
-      pointsScored: score,
-      totalPoints: totalAttempts,
-    );
-   await UserProgressManager().addResult(result);
-   
-    if (UserProgressManager().canLevelUpCEFR()) {
-      final nextCefr = UserSession.getNextCefrLevel();
-      await UserSession.setCefrLevel(nextCefr);
-    }
-      setState(() async {
+      await logActivityProgress(
+        activity: 'Match the Word',
+        category: 'Spelling',
+        wpm: 0,
+        correct: score,
+        total: totalAttempts,
+        level: currentLevel,
+      );
+      final result = ActivityResult(
+        activityName: 'Match the Word',
+        category: SkillCategory.Spelling,
+        pointsScored: score,
+        totalPoints: totalAttempts,
+      );
+      await UserProgressManager().addResult(result);
+      if (UserProgressManager().canLevelUpCEFR()) {
+        final nextCefr = UserSession.getNextCefrLevel();
+        await UserSession.setCefrLevel(nextCefr);
+      }
+      if (!mounted) return;
+      setState(() {
         currentLevel = newLevel;
-        await UserSession.setCefrLevel(newLevel);
         correctInARow = 0;
-        _loadQuestions();
+        score = 0;
+        totalAttempts = 0;
       });
-
+      await UserSession.setCefrLevel(newLevel);
+      _loadQuestions();
+      if (!mounted) return;
       showDialog(
         context: context,
-        builder:
-            (context) => Scaffold(
-              backgroundColor: const Color(0xFFA0E7E5),
-              appBar: AppBar(
-                title: Text(
-                  "Level Up! ($newLevel)",
-                  style: GoogleFonts.leagueSpartan(fontWeight: FontWeight.bold),
-                ),
-                backgroundColor: const Color(0xFFC77DFF),
-              ),
-              body: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  margin: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.pink.shade100,
-                    borderRadius: BorderRadius.circular(12),
+        barrierDismissible: false,
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 80, height: 80,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFD700), Color(0xFFF59E0B)],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        "🎉 Great job!",
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        "You've advanced to level $newLevel.",
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text("Continue"),
-                      ),
-                    ],
-                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: AppShadows.glow(AppColors.gold),
                 ),
+                child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 40),
               ),
-            ),
+              const SizedBox(height: 20),
+              Text('Level Up! 🎉', style: AppText.head(24)),
+              const SizedBox(height: 8),
+              Text("You've advanced to level $newLevel!",
+                  style: AppText.body(16, color: AppColors.inkSub),
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              AppPrimaryBtn(
+                label: 'Continue',
+                icon: Icons.arrow_forward_rounded,
+                color: AppColors.purple,
+                onTap: () => Navigator.of(ctx).pop(),
+              ),
+            ]),
+          ),
+        ),
       );
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (showIntro) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          title: Text(
-            'Match the Word ($currentLevel)',
-            style: GoogleFonts.leagueSpartan(),
-          ),
-          backgroundColor: const Color(0xFFC77DFF),
-        ),
-        body: Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            margin: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.pink.shade100,
-              borderRadius: BorderRadius.circular(12),
+  Widget _introScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0FB), Color(0xFFEDE9FE)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Listen to the word and choose the correct spelling from the options!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () => setState(() => showIntro = false),
-                  child: const Text('Start Activity'),
-                ),
-              ],
-            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
           ),
+          child: Column(children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
+              child: const Icon(Icons.spellcheck_rounded, color: AppColors.purple, size: 38),
+            ),
+            const SizedBox(height: 18),
+            Text('Match the Word', style: AppText.head(26)),
+            const SizedBox(height: 8),
+            Text(
+              'Listen to the word, then pick the correct spelling from the options!',
+              style: AppText.body(14, color: AppColors.inkSub),
+              textAlign: TextAlign.center,
+            ),
+          ]),
         ),
-      );
-    }
+        const SizedBox(height: 28),
+        _stepCard(Icons.volume_up_rounded, AppColors.teal,   'Hear it',    'Tap the speaker to hear the word spoken aloud.'),
+        _stepCard(Icons.spellcheck_rounded, AppColors.purple, 'Spot it',   'Choose the correct spelling from 4 options.'),
+        _stepCard(Icons.stars_rounded,      AppColors.gold,   'Level up',  'Get 10 correct in a row to advance!'),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.purpleLight, borderRadius: BorderRadius.circular(AppRadius.md)),
+          child: Row(children: [
+            const AppIconBox(Icons.military_tech_rounded, color: AppColors.purple, size: 22, padding: 10),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
+              Text(currentLevel, style: AppText.head(20, color: AppColors.purple)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        AppPrimaryBtn(
+          label: "Let's Start!",
+          icon: Icons.play_arrow_rounded,
+          onTap: () => setState(() => showIntro = false),
+        ),
+        const SizedBox(height: 28),
+      ]),
+    );
+  }
 
+  Widget _stepCard(IconData icon, Color color, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+        child: Row(children: [
+          AppIconBox(icon, color: color, size: 22, padding: 11),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: AppText.head(14)),
+            const SizedBox(height: 3),
+            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _activityScreen() {
     final q = currentPool[currentIndex];
     final shuffled = [...q.options];
     if (!shuffled.contains(q.answer)) shuffled.add(q.answer);
     shuffled.shuffle();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFA0E7E5),
-      appBar: AppBar(
-        title: Text(
-          'Match the Word ($currentLevel)',
-          style: GoogleFonts.leagueSpartan(),
-        ),
-        backgroundColor: const Color(0xFFC77DFF),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(24),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        // Stats
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
-              color: Colors.pink.shade100,
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.pink.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Tap the speaker to hear the word. Then choose the correct spelling!',
-                  style: TextStyle(fontSize: 16),
-                  textAlign: TextAlign.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
+              const SizedBox(width: 6),
+              Text('$correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
+              const SizedBox(width: 6),
+              Text('$score', style: AppText.head(13, color: AppColors.success)),
+            ]),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.full), boxShadow: AppShadows.soft),
+            child: Text('${currentIndex + 1}/${currentPool.length}', style: AppText.body(13, color: AppColors.inkSub)),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        // Word card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0FB), Color(0xFFEDE9FE)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            AppPill('Listen & choose', bg: AppColors.purpleLight, fg: AppColors.purple, icon: Icons.hearing_rounded),
+            const SizedBox(height: 20),
+            GestureDetector(
+              onTap: () => _speak(q.answer),
+              child: Container(
+                width: 72, height: 72,
+                decoration: BoxDecoration(
+                  color: AppColors.purple,
+                  shape: BoxShape.circle,
+                  boxShadow: AppShadows.glow(AppColors.purple),
                 ),
-                const SizedBox(height: 16),
-                IconButton(
-                  icon: const Icon(Icons.volume_up, size: 40),
-                  onPressed: () => _speak(q.answer),
+                child: const Icon(Icons.volume_up_rounded, color: Colors.white, size: 34),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('Tap to hear the word', style: AppText.body(13, color: AppColors.inkSub)),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        if (!showFeedback)
+          ...shuffled.map((opt) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GestureDetector(
+              onTap: () => _checkAnswer(opt),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.border, width: 1.5),
+                  boxShadow: AppShadows.soft,
                 ),
-                const SizedBox(height: 16),
-                if (!showFeedback)
-                  ...shuffled.map(
-                    (opt) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: ElevatedButton(
-                        onPressed: () => _checkAnswer(opt),
-                        child: Text(opt, style: const TextStyle(fontSize: 18)),
-                      ),
-                    ),
+                child: Text(opt, style: AppText.head(16), textAlign: TextAlign.center),
+              ),
+            ),
+          )),
+        if (showFeedback) ...[
+          AnimatedBuilder(
+            animation: _iconController,
+            builder: (_, __) => Transform.scale(
+              scale: 0.88 + (_iconController.value * 0.12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: correct ? AppColors.successLight : AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: (correct ? AppColors.success : AppColors.error).withOpacity(0.28),
+                    width: 1.2,
                   ),
-                if (showFeedback) ...[
+                ),
+                child: Row(children: [
                   Icon(
-                    correct ? Icons.star : Icons.cancel,
-                    color: correct ? Colors.yellow : Colors.red,
-                    size: 48,
+                    correct ? Icons.star_rounded : Icons.refresh_rounded,
+                    color: correct ? AppColors.success : AppColors.error,
+                    size: 28,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(width: 12),
                   Text(
-                    correct ? 'Great job!' : 'Oops! Try the next one.',
-                    style: const TextStyle(fontSize: 16),
-                    textAlign: TextAlign.center,
+                    correct ? 'Great job! 🌟' : 'Oops! Try the next one.',
+                    style: AppText.head(14, color: correct ? AppColors.success : AppColors.error),
                   ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (!correct)
-                        ElevatedButton(
-                          onPressed:
-                              () => setState(() {
-                                showFeedback = false;
-                              }),
-                          child: const Text('Retry'),
-                        ),
-                      if (!correct) const SizedBox(width: 12),
-                      ElevatedButton(
-                        onPressed: _nextQuestion,
-                        child: const Text('Next'),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 30),
-                Text(
-                  'Score: $score | Streak: $correctInARow',
-                  style: const TextStyle(fontSize: 16),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+                ]),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 16),
+          Row(children: [
+            if (!correct) ...[
+              Expanded(
+                child: AppOutlineBtn(
+                  label: 'Retry',
+                  icon: Icons.refresh_rounded,
+                  color: AppColors.error,
+                  onTap: () => setState(() => showFeedback = false),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: AppPrimaryBtn(
+                label: 'Next',
+                icon: Icons.arrow_forward_rounded,
+                onTap: _nextQuestion,
+              ),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 32),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(
+        title: 'Match the Word',
+        subtitle: showIntro ? null : 'Level $currentLevel',
+        actions: showIntro
+            ? null
+            : [
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: AppPill(currentLevel,
+                      bg: AppColors.purpleLight,
+                      fg: AppColors.purple,
+                      icon: Icons.military_tech_outlined),
+                ),
+              ],
       ),
+      body: showIntro ? _introScreen() : _activityScreen(),
     );
   }
 }

@@ -1,11 +1,14 @@
+import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:first_app/core/theme/ds.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:lottie/lottie.dart';
 import 'dart:math';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/utils/string_similarity.dart';
 
 class UnifiedAssessmentStepper extends StatefulWidget {
   const UnifiedAssessmentStepper({super.key});
@@ -54,6 +57,70 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
   int spellingIndex     = 0;
   int jumbleIndex       = 0;
 
+  // ── Checkpoint keys ───────────────────────────────────────────────────────
+  static const String _kCpStep         = 'assessment_step';
+  static const String _kCpPron         = 'assessment_pronunciationScores';
+  static const String _kCpComp         = 'assessment_comprehensionScores';
+  static const String _kCpSpell        = 'assessment_spellingScores';
+  static const String _kCpGram         = 'assessment_grammarScores';
+  static const String _kCpReadIdx      = 'assessment_readingIndex';
+  static const String _kCpCompIdx      = 'assessment_comprehensionIndex';
+  static const String _kCpSpellIdx     = 'assessment_spellingIndex';
+  static const String _kCpJumbleIdx    = 'assessment_jumbleIndex';
+
+  /// Saves the current step and all accumulated scores to SharedPreferences.
+  /// Called after every step transition so a restart resumes mid-assessment.
+  Future<void> _saveCheckpoint() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kCpStep, _currentStep);
+    await prefs.setString(_kCpPron,  jsonEncode(pronunciationScores));
+    await prefs.setString(_kCpComp,  jsonEncode(comprehensionScores));
+    await prefs.setString(_kCpSpell, jsonEncode(spellingScores));
+    await prefs.setString(_kCpGram,  jsonEncode(grammarScores));
+    await prefs.setInt(_kCpReadIdx,   readingIndex);
+    await prefs.setInt(_kCpCompIdx,   comprehensionIndex);
+    await prefs.setInt(_kCpSpellIdx,  spellingIndex);
+    await prefs.setInt(_kCpJumbleIdx, jumbleIndex);
+  }
+
+  /// Restores a previous checkpoint if one exists.
+  Future<void> _restoreCheckpoint() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedStep = prefs.getInt(_kCpStep);
+    if (savedStep == null || savedStep <= 0) return; // nothing to restore
+
+    List<int> _decode(String key) {
+      final raw = prefs.getString(key);
+      if (raw == null) return [];
+      return List<int>.from(jsonDecode(raw) as List);
+    }
+
+    if (mounted) {
+      setState(() {
+        _currentStep        = savedStep;
+        pronunciationScores = _decode(_kCpPron);
+        comprehensionScores = _decode(_kCpComp);
+        spellingScores      = _decode(_kCpSpell);
+        grammarScores       = _decode(_kCpGram);
+        readingIndex        = prefs.getInt(_kCpReadIdx)   ?? 0;
+        comprehensionIndex  = prefs.getInt(_kCpCompIdx)   ?? 0;
+        spellingIndex       = prefs.getInt(_kCpSpellIdx)  ?? 0;
+        jumbleIndex         = prefs.getInt(_kCpJumbleIdx) ?? 0;
+      });
+    }
+  }
+
+  /// Clears the checkpoint once the assessment is fully complete.
+  Future<void> _clearCheckpoint() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in [
+      _kCpStep, _kCpPron, _kCpComp, _kCpSpell, _kCpGram,
+      _kCpReadIdx, _kCpCompIdx, _kCpSpellIdx, _kCpJumbleIdx,
+    ]) {
+      await prefs.remove(key);
+    }
+  }
+
   // ── init ─────────────────────────────────────────────────────────────────
   @override
   void initState() {
@@ -73,6 +140,9 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
 
     _feedbackController = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
+
+    // Attempt to resume a previously interrupted assessment.
+    _restoreCheckpoint();
   }
 
   @override
@@ -149,13 +219,17 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
             comprehensionScores.fold(0, (a, b) => a + b)).toInt();
         UserSession.setCefrLevel(_mapCEFRLevel(total));
         _showLottie = true;
+        // Assessment is done — clear checkpoint so a restart starts fresh.
+        _clearCheckpoint();
         Future.delayed(const Duration(seconds: 3), () {
-          setState(() { _showLottie = false; _currentStep++; });
+          if (mounted) setState(() { _showLottie = false; _currentStep++; });
         });
         return;
       }
       _currentStep++;
     });
+    // Persist progress after every step so a restart can resume here.
+    _saveCheckpoint();
   }
 
   void _startListening() async {
@@ -182,14 +256,13 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
     setState(() => _isListening = false);
   }
 
+  /// Scores pronunciation using Levenshtein similarity (threshold ≥ 0.75).
+  /// A word like "elefant" still scores against "elephant" instead of 0.
   int _evaluatePronunciation(String passage) {
-    final spoken = _normalize(_spokenText).split(' ');
-    final target = _normalize(passage).split(' ');
-    int m = 0;
-    for (int i = 0; i < spoken.length && i < target.length; i++) {
-      if (spoken[i] == target[i]) m++;
-    }
-    return ((m / target.length) * 5).round();
+    final spoken  = _normalize(_spokenText).split(' ');
+    final target  = _normalize(passage).split(' ');
+    final matched = countFuzzyMatches(target, spoken);
+    return target.isEmpty ? 0 : ((matched / target.length) * 5).round();
   }
 
   int _evaluateComprehension(List<String> keywords) {
@@ -516,23 +589,29 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
   );
 
   // ── Mic button ────────────────────────────────────────────────────────────
-  Widget _micBtn({bool comprehension = false}) => ElevatedButton.icon(
-    onPressed: () {
-      if (_isListening) { _stopListening(); }
-      else {
-        if (comprehension) setState(() => _isComprehension = true);
-        _startTime = DateTime.now();
-        _startListening();
-      }
-    },
-    icon: Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded),
-    label: Text(_isListening ? 'Stop' : 'Speak', style: AppText.head(14, color: Colors.white)),
-    style: ElevatedButton.styleFrom(
-      backgroundColor: _isListening ? AppColors.error : AppColors.purple,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-      elevation: 0,
+  Widget _micBtn({bool comprehension = false}) => Semantics(
+    label: _isListening
+        ? 'Stop recording'
+        : 'Start speaking — tap to record your answer',
+    button: true,
+    child: ElevatedButton.icon(
+      onPressed: () {
+        if (_isListening) { _stopListening(); }
+        else {
+          if (comprehension) setState(() => _isComprehension = true);
+          _startTime = DateTime.now();
+          _startListening();
+        }
+      },
+      icon: Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded),
+      label: Text(_isListening ? 'Stop' : 'Speak', style: AppText.head(14, color: Colors.white)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: _isListening ? AppColors.error : AppColors.purple,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        elevation: 0,
+      ),
     ),
   );
 

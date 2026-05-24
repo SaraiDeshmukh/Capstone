@@ -3,9 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'progressmanager.dart';
+import 'progresslogger.dart';
 
 class UserSession with ChangeNotifier {
-  // Static singleton reference so static setters can trigger Provider rebuilds.
+  // ── Singleton reference so static helpers can trigger Provider rebuilds ──
   static UserSession? _notifier;
   static void _notify() => _notifier?.notifyListeners();
 
@@ -13,66 +14,103 @@ class UserSession with ChangeNotifier {
     _notifier = this;
   }
 
-  static String cefrLevel = 'A1';
-  static String studentName = '';
-  static int score = 0;
-  static int correctInARow = 0;
-  static String? uid;
-  String name = "";
+  // ── Instance storage (was static — now lives on the singleton instance) ──
+  String  _cefrLevel    = 'A1';
+  String  _studentName  = '';
+  int     _score        = 0;
+  int     _correctInARow = 0;
+  String? _uid;
+  String  _role         = 'student';   // 'student' | 'teacher'
+  String? _classCode;                  // teacher's own code, or the code a student joined
 
+  /// Kept for backward-compat: widgets that call `session.name` in a watch().
+  String name = '';
+
+  // ── Static getters — delegate to the singleton so call-sites don't change ──
+  static String  get cefrLevel     => _notifier?._cefrLevel     ?? 'A1';
+  static String  get studentName   => _notifier?._studentName   ?? '';
+  static int     get score         => _notifier?._score         ?? 0;
+  static int     get correctInARow => _notifier?._correctInARow ?? 0;
+  static String? get uid           => _notifier?._uid;
+  static String  get role          => _notifier?._role          ?? 'student';
+  static String? get classCode     => _notifier?._classCode;
+  static bool    get isTeacher     => role == 'teacher';
+
+  // Legacy getters kept for compatibility.
+  static String get userName       => studentName;
+  static int    get userScore      => score;
+  static int    get userCorrectInARow => correctInARow;
+
+  // ── init ──────────────────────────────────────────────────────────────────
   Future<void> init() async {
+    // Reset role to the safe default before reading Firestore.
+    // This prevents a stale 'teacher' role from a previous session being used
+    // if init() is somehow awaited before the Firestore read completes.
+    _role      = 'student';
+    _classCode = null;
+
     final prefs = await SharedPreferences.getInstance();
-    final auth = FirebaseAuth.instance.currentUser;
-    
+    final auth  = FirebaseAuth.instance.currentUser;
+
     if (auth != null) {
-      uid = auth.uid;
+      _uid = auth.uid;
       try {
         final res = await FirebaseFirestore.instance
             .collection('users')
-            .doc(uid)
+            .doc(_uid)
             .get();
         final user = res.data();
         if (user != null) {
           await setUserName(user['userName'] ?? 'Learner');
           await setCefrLevel(user['cefrLevel'] ?? 'A1');
+          _role      = (user['role']      as String?) ?? 'student';
+          _classCode = user['classCode']  as String?;
         }
+        // Stamp lastSeen so the educator dashboard can show when a student
+        // was last active without querying the progress subcollection.
+        FirebaseFirestore.instance
+            .collection('users')
+            .doc(_uid)
+            .update({'lastSeen': FieldValue.serverTimestamp()})
+            .catchError((e) => debugPrint('UserSession.init: lastSeen update failed. $e'));
       } catch (e) {
         debugPrint('UserSession.init: Firestore read failed, using cached prefs. $e');
       }
     }
-    
-    cefrLevel = prefs.getString('cefrLevel') ?? 'A1';
-    studentName = prefs.getString('userName') ?? 'Learner';
-    name = studentName;
-    score = prefs.getInt('score') ?? 0;
-    correctInARow = prefs.getInt('correctInARow') ?? 0;
+
+    _cefrLevel    = prefs.getString('cefrLevel')     ?? 'A1';
+    _studentName  = prefs.getString('userName')      ?? 'Learner';
+    name          = _studentName;
+    _score        = prefs.getInt('score')            ?? 0;
+    _correctInARow = prefs.getInt('correctInARow')   ?? 0;
 
     // Restore activity results so canLevelUpCEFR() works correctly after
     // an app restart (without this the singleton's _results list is empty).
     await UserProgressManager().loadResultsFromPrefs();
 
+    // Flush any progress records that failed to write in previous sessions.
+    await flushPendingLogs();
+
     notifyListeners();
   }
 
-  static String get userName => studentName;
-  static int get userScore => score;
-  static int get userCorrectInARow => correctInARow;
+  // ── Static setters ────────────────────────────────────────────────────────
 
   static Future<void> setUid(String newUid) async {
-    uid = newUid;
+    _notifier?._uid = newUid;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('uid', newUid);
   }
 
   static Future<void> loadUid() async {
     final prefs = await SharedPreferences.getInstance();
-    uid = prefs.getString('uid');
+    _notifier?._uid = prefs.getString('uid');
   }
 
   static Future<void> setCefrLevel(String level) async {
-    String previousLevel = cefrLevel;
-    cefrLevel = level;
-    
+    final previous = cefrLevel;
+    _notifier?._cefrLevel = level;
+
     // Persist locally first so the UI never blocks on a network round-trip.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('cefrLevel', level);
@@ -81,84 +119,85 @@ class UserSession with ChangeNotifier {
     // propagated, so a slow/offline connection won't freeze the level switch.
     final auth = FirebaseAuth.instance.currentUser;
     if (auth != null) {
-      FirebaseFirestore.instance.collection('users').doc(auth.uid).update({
-        'cefrLevel': cefrLevel,
-      }).catchError((e) {
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(auth.uid)
+          .update({'cefrLevel': level}).catchError((e) {
         debugPrint('UserSession.setCefrLevel: background Firestore sync failed. $e');
       });
     }
-    
-    // Reset local activity progress if CEFR level changed (but keep Firestore data)
-    if (previousLevel != level) {
+
+    // Reset local activity progress if CEFR level changed (keep Firestore data).
+    if (previous != level) {
       await resetLocalActivityProgress();
     }
     _notify();
   }
 
+  /// Keys that are known to belong to activity state.
+  /// Using an explicit prefix-list avoids accidentally deleting unrelated keys
+  /// like 'ttsRate' or 'cefrLevel' that a broad contains() check might hit.
+  static const Set<String> _activityPrefixes = {
+    'activity_',
+    'lesson_',
+    'progress_',
+    'completed_',
+    'unlocked_',
+  };
+
   static Future<void> resetLocalActivityProgress() async {
     final prefs = await SharedPreferences.getInstance();
-    
-    // Reset only local SharedPreferences for activities
-    final keys = prefs.getKeys();
-    final activityKeys = keys.where((key) => 
-      key.startsWith('activity_') || 
-      key.startsWith('lesson_') || 
-      key.startsWith('progress_') ||
-      key.startsWith('completed_') ||
-      key.startsWith('unlocked_') ||
-      key.contains('_progress') ||
-      key.contains('_completed') ||
-      key.contains('_score') ||
-      key.contains('_level')
-    ).toList();
-    
-    // Remove all activity-related keys from SharedPreferences only
-    for (String key in activityKeys) {
+
+    // Only remove keys that start with one of the known activity prefixes.
+    // Broad contains() patterns (e.g. '_score', '_level') are intentionally
+    // avoided — they can silently delete unrelated prefs like 'cefrLevel'.
+    final activityKeys = prefs
+        .getKeys()
+        .where((key) =>
+            _activityPrefixes.any((prefix) => key.startsWith(prefix)))
+        .toList();
+
+    for (final key in activityKeys) {
       await prefs.remove(key);
     }
 
-    // Clear UserProgressManager results so the level-up check starts fresh
-    // for the new CEFR level (the 'activityResults' key doesn't match the
-    // patterns above, so it must be reset explicitly).
+    // Clear UserProgressManager results (stored under 'activityResults',
+    // which doesn't match any prefix above — must be reset explicitly).
     await UserProgressManager().resetResults();
 
-    // Reset global progress locally
+    // Reset score counters.
     await setScore(0);
     await setCorrectInARow(0);
-    
-    // Update Firestore with new reset values but don't delete existing activity data
+
+    // Update Firestore — only current-progress fields, no historical deletion.
     final auth = FirebaseAuth.instance.currentUser;
     if (auth != null && uid != null) {
       try {
-        final userDoc = FirebaseFirestore.instance.collection('users').doc(uid);
-        
-        // Only update current progress values, don't delete historical data
-        await userDoc.update({
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .update({
           'score': 0,
           'correctInARow': 0,
           'lastResetTimestamp': FieldValue.serverTimestamp(),
           'resetReason': 'CEFR level change to $cefrLevel',
-          'cefrLevel': cefrLevel, // Ensure the correct level is saved
+          'cefrLevel': cefrLevel,
         });
-        
       } catch (e) {
-        debugPrint('Error updating reset info in Firestore: $e');
+        debugPrint('UserSession.resetLocalActivityProgress: Firestore update failed. $e');
       }
     }
   }
-  
-  static String getNextCefrLevel() {
-  const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-  final currentIndex = levels.indexOf(cefrLevel);
-  if (currentIndex >= 0 && currentIndex < levels.length - 1) {
-    return levels[currentIndex + 1];
-  }
-  return cefrLevel; // Already at top
-} //NEW
 
+  static String getNextCefrLevel() {
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    final idx = levels.indexOf(cefrLevel);
+    if (idx >= 0 && idx < levels.length - 1) return levels[idx + 1];
+    return cefrLevel; // Already at top.
+  }
 
   static Future<void> setUserName(String name) async {
-    studentName = name;
+    _notifier?._studentName = name;
     _notifier?.name = name; // keep instance field in sync for context.watch()
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('userName', name);
@@ -166,16 +205,29 @@ class UserSession with ChangeNotifier {
   }
 
   static Future<void> setScore(int value) async {
-    score = value;
+    _notifier?._score = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('score', value);
     _notify();
   }
 
   static Future<void> setCorrectInARow(int value) async {
-    correctInARow = value;
+    _notifier?._correctInARow = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('correctInARow', value);
+    _notify();
+  }
+
+  /// Updates the in-memory role and triggers a Provider rebuild.
+  /// The Firestore write is handled by [ClassCodeService] before this is called.
+  static void setRoleLocal(String role) {
+    _notifier?._role = role;
+    _notify();
+  }
+
+  /// Updates the in-memory classCode and triggers a Provider rebuild.
+  static void setClassCodeLocal(String? code) {
+    _notifier?._classCode = code;
     _notify();
   }
 }

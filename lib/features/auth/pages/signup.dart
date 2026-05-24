@@ -1,8 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:first_app/core/theme/ds.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/services/class_code_service.dart';
 import '../../auth/provider/auth_provider.dart';
 import 'package:first_app/shared/widgets/google_sign_in_btn.dart';
 
@@ -21,6 +23,7 @@ class _SignUpPageState extends State<SignUpPage>
 
   bool _obscurePass    = true;
   bool _obscureConfirm = true;
+  bool _isEducator     = false;   // ← role toggle
 
   late AnimationController _fadeCtrl;
   late Animation<double>   _fadeAnim;
@@ -42,8 +45,70 @@ class _SignUpPageState extends State<SignUpPage>
     super.dispose();
   }
 
+  // ── Sign-up handler ────────────────────────────────────────────────────────
+
+  Future<void> _submit(FirebaseAuthProvider provider) async {
+    final name  = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    final pass  = _passwordCtrl.text.trim();
+
+    if (name.isEmpty) {
+      _snack('Please enter your name.');
+      return;
+    }
+    if (phone.length != 10) {
+      _snack('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (pass.isEmpty) {
+      _snack('Please enter a password.');
+      return;
+    }
+    if (_passwordCtrl.text != _confirmPasswordCtrl.text) {
+      _snack('Passwords do not match.');
+      return;
+    }
+
+    final ok = await provider.signUp(phone, pass, name);
+    if (!mounted) return;
+
+    if (!ok) {
+      _snack('Sign up failed. Please try again.');
+      return;
+    }
+
+    // Initialise the UserSession so the dashboard has fresh data.
+    await context.read<UserSession>().init();
+
+    // If the user chose educator, upgrade their role and generate a class code.
+    if (_isEducator) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        try {
+          await ClassCodeService.registerAsTeacher(uid);
+          UserSession.setRoleLocal('teacher');
+        } catch (e) {
+          // Non-fatal: they land on dashboard and can retry via the educator card.
+          debugPrint('SignUpPage: educator registration failed — $e');
+        }
+      }
+    }
+
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, '/dashboard');
+    }
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
+    final accentColor = _isEducator ? AppColors.purple : AppColors.teal;
+
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       body: SafeArea(
@@ -54,32 +119,61 @@ class _SignUpPageState extends State<SignUpPage>
             child: Column(children: [
               const SizedBox(height: 32),
 
-              // ── Header ─────────────────────────────────────────────────────
-              Container(
+              // ── Header icon ───────────────────────────────────────────────
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
                 width: 64, height: 64,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.teal, Color(0xFF1DA79F)],
-                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  gradient: LinearGradient(
+                    colors: _isEducator
+                        ? [AppColors.purple, AppColors.purpleDark]
+                        : [AppColors.teal, const Color(0xFF1DA79F)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: AppShadows.glow(AppColors.teal),
+                  boxShadow: AppShadows.glow(accentColor),
                 ),
-                child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 30),
+                child: Icon(
+                  _isEducator ? Icons.school_rounded : Icons.person_add_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
               ),
               const SizedBox(height: 20),
               Text('Create Account', style: AppText.head(28)),
               const SizedBox(height: 6),
-              Text('Start your reading journey today', style: AppText.body(15, color: AppColors.inkSub)),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Text(
+                  _isEducator
+                      ? 'Set up your educator account'
+                      : 'Start your reading journey today',
+                  key: ValueKey(_isEducator),
+                  style: AppText.body(15, color: AppColors.inkSub),
+                ),
+              ),
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
 
-              // ── Form card ──────────────────────────────────────────────────
+              // ── Role picker ───────────────────────────────────────────────
+              _RolePicker(
+                isEducator: _isEducator,
+                onChanged: (v) => setState(() => _isEducator = v),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Form card ─────────────────────────────────────────────────
               AppCard(
                 padding: const EdgeInsets.all(24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _label('Your Name'),
-                  AppTextField(controller: _nameCtrl, hint: 'Enter your full name', icon: Icons.badge_outlined),
+                  AppTextField(
+                    controller: _nameCtrl,
+                    hint: 'Enter your full name',
+                    icon: Icons.badge_outlined,
+                  ),
 
                   const SizedBox(height: 16),
                   _label('Phone Number'),
@@ -100,8 +194,10 @@ class _SignUpPageState extends State<SignUpPage>
                     icon: Icons.lock_outline_rounded,
                     obscure: _obscurePass,
                     suffixIcon: IconButton(
-                      icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          size: 20, color: AppColors.inkMuted),
+                      icon: Icon(
+                        _obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        size: 20, color: AppColors.inkMuted,
+                      ),
                       onPressed: () => setState(() => _obscurePass = !_obscurePass),
                     ),
                   ),
@@ -114,8 +210,10 @@ class _SignUpPageState extends State<SignUpPage>
                     icon: Icons.lock_outline_rounded,
                     obscure: _obscureConfirm,
                     suffixIcon: IconButton(
-                      icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          size: 20, color: AppColors.inkMuted),
+                      icon: Icon(
+                        _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        size: 20, color: AppColors.inkMuted,
+                      ),
                       onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
                   ),
@@ -124,31 +222,35 @@ class _SignUpPageState extends State<SignUpPage>
 
                   Consumer<FirebaseAuthProvider>(
                     builder: (context, provider, _) => AppPrimaryBtn(
-                      label: 'Create Account',
-                      icon: Icons.rocket_launch_rounded,
+                      label: _isEducator ? 'Create Educator Account' : 'Create Account',
+                      icon: _isEducator ? Icons.school_rounded : Icons.rocket_launch_rounded,
                       loading: provider.loading,
-                      color: AppColors.teal,
-                      onTap: () async {
-                        if (_passwordCtrl.text != _confirmPasswordCtrl.text) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Passwords do not match')));
-                          return;
-                        }
-                        final ok = await provider.signUp(
-                          _phoneCtrl.text.trim(),
-                          _passwordCtrl.text.trim(),
-                          _nameCtrl.text.trim(),
-                        );
-                        if (ok && context.mounted) {
-                          await context.read<UserSession>().init();
-                          Navigator.pushReplacementNamed(context, '/dashboard');
-                        } else if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Sign up failed. Please try again.')));
-                        }
-                      },
+                      color: accentColor,
+                      onTap: () => _submit(provider),
                     ),
                   ),
+
+                  // Educator note
+                  if (_isEducator) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.purpleLight,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.purple),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            "A unique class code will be generated for you after sign-up.",
+                            style: AppText.body(12, color: AppColors.purple),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ],
                 ]),
               ),
 
@@ -202,4 +304,105 @@ class _SignUpPageState extends State<SignUpPage>
     padding: const EdgeInsets.only(bottom: 6),
     child: Text(text, style: AppText.body(13, color: AppColors.inkSub)),
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Role picker widget
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _RolePicker extends StatelessWidget {
+  const _RolePicker({required this.isEducator, required this.onChanged});
+
+  final bool isEducator;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: _RoleCard(
+        icon:       Icons.menu_book_rounded,
+        label:      'Student',
+        sublabel:   'Learn and improve',
+        color:      AppColors.teal,
+        lightColor: AppColors.tealLight,
+        selected:   !isEducator,
+        onTap:      () => onChanged(false),
+      )),
+      const SizedBox(width: 12),
+      Expanded(child: _RoleCard(
+        icon:       Icons.school_rounded,
+        label:      'Educator',
+        sublabel:   'Teach and track',
+        color:      AppColors.purple,
+        lightColor: AppColors.purpleLight,
+        selected:   isEducator,
+        onTap:      () => onChanged(true),
+      )),
+    ]);
+  }
+}
+
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    required this.icon,
+    required this.label,
+    required this.sublabel,
+    required this.color,
+    required this.lightColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String   label;
+  final String   sublabel;
+  final Color    color;
+  final Color    lightColor;
+  final bool     selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+        decoration: BoxDecoration(
+          color: selected ? lightColor : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: selected ? color : AppColors.border,
+            width: selected ? 2 : 1.5,
+          ),
+          boxShadow: selected ? AppShadows.soft : null,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 20, color: selected ? color : AppColors.inkMuted),
+            const Spacer(),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 18, height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? color : Colors.transparent,
+                border: Border.all(
+                  color: selected ? color : AppColors.border,
+                  width: 2,
+                ),
+              ),
+              child: selected
+                  ? const Icon(Icons.check, size: 11, color: Colors.white)
+                  : null,
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(label, style: AppText.head(14, color: selected ? color : AppColors.ink)),
+          const SizedBox(height: 2),
+          Text(sublabel, style: AppText.body(11, color: selected ? color.withOpacity(0.7) : AppColors.inkMuted)),
+        ]),
+      ),
+    );
+  }
 }

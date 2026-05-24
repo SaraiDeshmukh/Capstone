@@ -42,6 +42,7 @@ class FirebaseAuthProvider with ChangeNotifier {
               "email": '$phone@readflow.com',
               "userName": name,
               "cefrLevel": 'A1',
+              "role": "student",
             });
 
         // await FirebaseFirestore.instance.collection('score').add({
@@ -89,6 +90,7 @@ class FirebaseAuthProvider with ChangeNotifier {
               'email': result.user!.email,
               'userName': result.user!.displayName ?? 'Learner',
               'cefrLevel': 'A1',
+              'role': 'student',
             });
       }
 

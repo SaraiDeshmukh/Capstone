@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
-import '../../../core/local/progresslogger.dart'; 
+import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/theme/ds.dart';
+
 class FixTheSentencePage extends StatefulWidget {
   const FixTheSentencePage({super.key});
 
@@ -20,7 +21,7 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   List<FixSentenceItem> _questions = [];
   int _currentIndex = 0;
   int _score = 0;
-  int totalAttempts = 0; // NEW
+  int totalAttempts = 0;
   int _correctInARow = 0;
   bool _showIntro = true;
   bool _showLevelUp = false;
@@ -76,7 +77,7 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
   }
 
   void _checkAnswer() {
-    totalAttempts++; // ✅ Count every submission
+    totalAttempts++;
     if (_selectedWordIndex != null) {
       _userWords.removeAt(_selectedWordIndex!);
       List<String> editedWords = _editedWord.trim().split(' ');
@@ -118,7 +119,7 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _selectedWordIndex = null;
       _editedWord = '';
       _wasCorrect = false;
-      _editController.clear(); // Clear the text controller
+      _editController.clear();
       if (_currentIndex < _questions.length - 1) {
         _currentIndex++;
         _userWords = _questions[_currentIndex].incorrect.split(' ');
@@ -135,324 +136,356 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
       _editedWord = '';
       _selectedWordIndex = null;
       _correctInARow = 0;
-      _editController.clear(); // Clear the text controller
-      // Reset to original incorrect sentence
+      _editController.clear();
       _userWords = _questions[_currentIndex].incorrect.split(' ');
     });
   }
 
-void _levelUp() {
-  final idx = cefrLevels.indexOf(_currentLevel);
-  if (idx < cefrLevels.length - 1) {
-    final nextLevel = cefrLevels[idx + 1];
+  void _levelUp() {
+    final idx = cefrLevels.indexOf(_currentLevel);
+    if (idx < cefrLevels.length - 1) {
+      final nextLevel = cefrLevels[idx + 1];
 
-    setState(() async {
-      // ✅ Log before level changes
-      await logActivityProgress(
-        activity: 'Fix the Sentence',
-        category: 'Grammar',
-        wpm: 0,
-        correct: _score,
-        total: totalAttempts,
-        level: _currentLevel,
-      );
-final result = ActivityResult(
-      activityName: 'Fix the Sentence',
-      category: SkillCategory.Grammar,
-      pointsScored:  _score,
-      totalPoints: totalAttempts,
-    );
-  await UserProgressManager().addResult(result);
+      setState(() async {
+        await logActivityProgress(
+          activity: 'Fix the Sentence',
+          category: 'Grammar',
+          wpm: 0,
+          correct: _score,
+          total: totalAttempts,
+          level: _currentLevel,
+        );
+        final result = ActivityResult(
+          activityName: 'Fix the Sentence',
+          category: SkillCategory.Grammar,
+          pointsScored: _score,
+          totalPoints: totalAttempts,
+        );
+        await UserProgressManager().addResult(result);
 
-    if (UserProgressManager().canLevelUpCEFR()) {
-      final nextCefr = UserSession.getNextCefrLevel();
-      await UserSession.setCefrLevel(nextCefr);
+        if (UserProgressManager().canLevelUpCEFR()) {
+          final nextCefr = UserSession.getNextCefrLevel();
+          await UserSession.setCefrLevel(nextCefr);
+        }
+        _currentLevel = nextLevel;
+        await UserSession.setCefrLevel(nextLevel);
+
+        totalAttempts = 0;
+        _showLevelUp = false;
+        _loadQuestionsForLevel(_currentLevel);
+      });
     }
-      _currentLevel = nextLevel;
-      await UserSession.setCefrLevel(nextLevel);
-      UserSession.cefrLevel = nextLevel;
-
-      totalAttempts = 0; // Reset for new level
-      _showLevelUp = false;
-      _loadQuestionsForLevel(_currentLevel);
-    });
   }
-}
-
 
   String _getNextLevel() {
     final idx = cefrLevels.indexOf(_currentLevel);
     return idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : _currentLevel;
   }
 
+  Widget _introScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFEDE9FE), Color(0xFFDCFCE7)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
+              child: const Icon(Icons.build_rounded, color: AppColors.purple, size: 38),
+            ),
+            const SizedBox(height: 18),
+            Text('Fix the Sentence', style: AppText.head(26)),
+            const SizedBox(height: 8),
+            Text(
+              'Spot the error, tap the wrong word, and type the correction!',
+              style: AppText.body(14, color: AppColors.inkSub),
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        _stepCard(Icons.search_rounded,   AppColors.purple, 'Find the error',    'Read the sentence and spot the mistake.'),
+        _stepCard(Icons.touch_app_rounded, AppColors.teal,  'Tap the word',      'Tap the incorrect word to select it.'),
+        _stepCard(Icons.edit_rounded,      AppColors.pink,  'Type the fix',      'Enter the correct word and submit!'),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.purpleLight, borderRadius: BorderRadius.circular(AppRadius.md)),
+          child: Row(children: [
+            const AppIconBox(Icons.military_tech_rounded, color: AppColors.purple, size: 22, padding: 10),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
+              Text(_currentLevel, style: AppText.head(20, color: AppColors.purple)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 28),
+        AppPrimaryBtn(
+          label: 'Start',
+          icon: Icons.play_arrow_rounded,
+          color: AppColors.purple,
+          onTap: () => setState(() => _showIntro = false),
+        ),
+        const SizedBox(height: 28),
+      ]),
+    );
+  }
+
+  Widget _stepCard(IconData icon, Color color, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+        child: Row(children: [
+          AppIconBox(icon, color: color, size: 22, padding: 11),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: AppText.head(14)),
+            const SizedBox(height: 3),
+            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _levelUpScreen() => Scaffold(
+    backgroundColor: AppColors.pageBg,
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 120, height: 120,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.glow(AppColors.gold),
+            ),
+            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
+          ),
+          const SizedBox(height: 32),
+          Text('Level Up!', style: AppText.head(36)),
+          const SizedBox(height: 10),
+          Text('Grammar hero! 🌟', style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
+          const SizedBox(height: 28),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFDCFCE7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              boxShadow: AppShadows.card,
+            ),
+            child: Column(children: [
+              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
+              const SizedBox(height: 6),
+              Text(_getNextLevel(), style: AppText.head(52, color: AppColors.purple)),
+            ]),
+          ),
+          const SizedBox(height: 40),
+          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.purple, onTap: _levelUp),
+        ]),
+      ),
+    ),
+  );
+
+  Widget _activityScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Column(children: [
+        const SizedBox(height: 4),
+        // Stats row
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.pink.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
+              const SizedBox(width: 6),
+              Text('$_correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
+              const SizedBox(width: 6),
+              Text('$_score', style: AppText.head(13, color: AppColors.success)),
+            ]),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.full), boxShadow: AppShadows.soft),
+            child: Text('${_currentIndex + 1}/${_questions.length}', style: AppText.body(13, color: AppColors.inkSub)),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        // Sentence card with word chips
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.border, width: 1.5),
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AppPill('Tap the wrong word', bg: AppColors.purpleLight, fg: AppColors.purple, icon: Icons.build_rounded),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.start,
+              spacing: 8, runSpacing: 8,
+              children: List.generate(_userWords.length, (index) {
+                final isSelected = index == _selectedWordIndex;
+                return GestureDetector(
+                  onTap: _hasSubmitted ? null : () {
+                    if (_selectedWordIndex != null && _selectedWordIndex != index) {
+                      _userWords.removeAt(_selectedWordIndex!);
+                      List<String> editedWords = _editedWord.trim().split(' ');
+                      editedWords = editedWords.where((word) => word.isNotEmpty).toList();
+                      _userWords.insertAll(_selectedWordIndex!, editedWords);
+                    }
+                    setState(() {
+                      _selectedWordIndex = index;
+                      _editedWord = _userWords[index];
+                      _editController.text = _userWords[index];
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.purpleLight : AppColors.surface,
+                      border: Border.all(
+                        color: isSelected ? AppColors.purple : AppColors.border,
+                        width: isSelected ? 2 : 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      boxShadow: isSelected ? AppShadows.soft : null,
+                    ),
+                    child: Text(
+                      index == _selectedWordIndex ? _editedWord : _userWords[index],
+                      style: AppText.body(16, color: isSelected ? AppColors.purple : AppColors.ink),
+                    ),
+                  ),
+                );
+              }),
+            ),
+            if (_selectedWordIndex != null && !_hasSubmitted) ...[
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: AppColors.purple.withOpacity(0.4), width: 1.5),
+                ),
+                child: TextField(
+                  controller: _editController,
+                  textAlign: TextAlign.center,
+                  style: AppText.head(16, color: AppColors.purple),
+                  decoration: InputDecoration(
+                    hintText: 'Type the correction',
+                    hintStyle: AppText.body(15, color: AppColors.inkMuted),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 16),
+        if (_feedback.isNotEmpty) ...[
+          AnimatedBuilder(
+            animation: _iconController,
+            builder: (_, __) => Transform.scale(
+              scale: 0.88 + (_iconController.value * 0.12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: _wasCorrect ? AppColors.successLight : AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: (_wasCorrect ? AppColors.success : AppColors.error).withOpacity(0.28), width: 1.2),
+                ),
+                child: Row(children: [
+                  Icon(_wasCorrect ? Icons.star_rounded : Icons.refresh_rounded,
+                      color: _wasCorrect ? AppColors.success : AppColors.error, size: 28),
+                  const SizedBox(width: 12),
+                  Text(_feedback, style: AppText.head(14, color: _wasCorrect ? AppColors.success : AppColors.error)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!_hasSubmitted)
+          AppPrimaryBtn(
+            label: 'Submit',
+            icon: Icons.check_rounded,
+            color: AppColors.purple,
+            onTap: _checkAnswer,
+          )
+        else
+          Row(children: [
+            if (!_wasCorrect) ...[
+              Expanded(child: AppOutlineBtn(label: 'Retry', icon: Icons.refresh_rounded, color: AppColors.error, onTap: _retry)),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: AppPrimaryBtn(label: 'Next', icon: Icons.arrow_forward_rounded, color: AppColors.purple, onTap: _nextQuestion)),
+          ]),
+        const SizedBox(height: 32),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final question = _questions[_currentIndex];
-
-    if (_showIntro) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          title: Text('Fix the Sentence', style: GoogleFonts.leagueSpartan()),
-          backgroundColor: const Color(0xFFC77DFF),
-          foregroundColor: Colors.black,
-        ),
-        body: Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            margin: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFB5E8),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Tap the incorrect word to fix it. Type the correction, then submit!',
-                  style: TextStyle(fontSize: 18),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () => setState(() => _showIntro = false),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.yellow,
-                    foregroundColor: Colors.black,
-                  ),
-                  child: const Text('Start'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     if (_showConfetti) {
       return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        body: Center(
-          child: Lottie.asset('assets/confetti.json', repeat: false),
-        ),
+        backgroundColor: AppColors.pageBg,
+        body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-
-    if (_showLevelUp) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFA0E7E5),
-        appBar: AppBar(
-          title: Text('🎉 Level Up!', style: GoogleFonts.leagueSpartan()),
-          backgroundColor: const Color(0xFFC77DFF),
-          foregroundColor: Colors.black,
-        ),
-        body: Center(
-          child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFB5E8),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "Awesome work!",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "You've advanced to level ${_getNextLevel()}!",
-                  style: const TextStyle(fontSize: 18),
-                ),
-
-                const SizedBox(height: 30),
-                ElevatedButton(
-                  onPressed: _levelUp,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.yellow,
-                    foregroundColor: Colors.black,
-                  ),
-                  child: const Text("Continue"),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
+    if (_showLevelUp) return _levelUpScreen();
     return Scaffold(
-      backgroundColor: const Color(0xFFA0E7E5),
-      appBar: AppBar(
-        title: Text(
-          'Fix the Sentence ($_currentLevel)',
-          style: GoogleFonts.leagueSpartan(),
-        ),
-        backgroundColor: const Color(0xFFC77DFF),
-        foregroundColor: Colors.black,
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBarWidget(
+        title: 'Fix the Sentence',
+        subtitle: _showIntro ? null : 'Level $_currentLevel',
+        actions: _showIntro ? null : [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: AppPill(_currentLevel, bg: AppColors.purpleLight, fg: AppColors.purple, icon: Icons.military_tech_outlined),
+          ),
+        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // FIXED: Center-aligned container
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFB5E8),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Tap a word to edit it. Fix the sentence!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      children: List.generate(_userWords.length, (index) {
-                        return GestureDetector(
-                          onTap:
-                              _hasSubmitted
-                                  ? null
-                                  : () {
-                                    // First, apply any pending changes from the previous selection
-                                    if (_selectedWordIndex != null &&
-                                        _selectedWordIndex != index) {
-                                      _userWords.removeAt(_selectedWordIndex!);
-                                      List<String> editedWords = _editedWord
-                                          .trim()
-                                          .split(' ');
-                                      editedWords =
-                                          editedWords
-                                              .where((word) => word.isNotEmpty)
-                                              .toList();
-                                      _userWords.insertAll(
-                                        _selectedWordIndex!,
-                                        editedWords,
-                                      );
-                                    }
-
-                                    setState(() {
-                                      _selectedWordIndex = index;
-                                      _editedWord = _userWords[index];
-                                      _editController.text = _userWords[index];
-                                    });
-                                  },
-                          child: Chip(
-                            label: Text(
-                              index == _selectedWordIndex
-                                  ? _editedWord
-                                  : _userWords[index],
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            backgroundColor:
-                                index == _selectedWordIndex
-                                    ? Colors.tealAccent
-                                    : Colors.grey[200],
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 20),
-                    // FIXED: Center-aligned text field
-                    if (_selectedWordIndex != null && !_hasSubmitted)
-                      Center(
-                        child: Container(
-                          width: 200, // Fixed width for better center alignment
-                          child: TextField(
-                            controller: _editController,
-                            textAlign: TextAlign.center,
-                            decoration: const InputDecoration(
-                              labelText: 'Edit selected word',
-                              // FIXED: Center-aligned label
-                              alignLabelWithHint: true,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-                    if (_feedback.isNotEmpty)
-                      Column(
-                        children: [
-                          AnimatedBuilder(
-                            animation: _iconController,
-                            builder: (context, child) {
-                              return Transform.scale(
-                                scale: 1.0 + (_iconController.value * 0.5),
-                                child: Icon(
-                                  _wasCorrect ? Icons.star : Icons.cancel,
-                                  color:
-                                      _wasCorrect ? Colors.yellow : Colors.red,
-                                  size: 48,
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _feedback,
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: _wasCorrect ? Colors.green : Colors.red,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (!_hasSubmitted)
-              ElevatedButton(
-                onPressed: _checkAnswer,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.yellow,
-                  foregroundColor: Colors.black,
-                ),
-                child: const Text('Submit'),
-              )
-            else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (!_wasCorrect)
-                    ElevatedButton(
-                      onPressed: _retry,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.yellow,
-                        foregroundColor: Colors.black,
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  const SizedBox(width: 16),
-                  ElevatedButton(
-                    onPressed: _nextQuestion,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.yellow,
-                      foregroundColor: Colors.black,
-                    ),
-                    child: const Text('Next'),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 24),
-            Text(
-              'Score: $_score | Streak: $_correctInARow',
-              style: const TextStyle(fontSize: 16),
-            ),
-          ],
-        ),
-      ),
+      body: _showIntro ? _introScreen() : _activityScreen(),
     );
   }
 }

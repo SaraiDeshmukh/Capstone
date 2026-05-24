@@ -16,6 +16,8 @@ import '../../../core/local/progressmanager.dart';
 import '../../../core/services/ai_coach_service.dart';
 import '../../../core/services/whisper_service.dart';
 import '../../../core/config/app_secrets.dart';
+import '../../../core/services/daily_goal_service.dart';
+import '../../../core/utils/string_similarity.dart';
 
 // Design system tokens are provided by the shared AppColors / AppText /
 // AppRadius / AppShadows classes — see lib/core/theme/ds.dart.
@@ -250,6 +252,8 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   }
 
   void _initTtsHandlers() {
+    // Use Indian English voice so learners hear familiar pronunciation.
+    _tts.setLanguage('en-IN');
     // Karaoke: highlight the word currently being spoken.
     _tts.setProgressHandler((text, start, end, word) {
       if (mounted) setState(() => _ttsHighlightWord = word);
@@ -350,7 +354,19 @@ class _ReadWithMePageState extends State<ReadWithMePage>
       },
       onError: (e) => debugPrint('STT error: ${e.errorMsg}'),
     );
-    if (!ok || !mounted) return;
+    if (!ok) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Microphone unavailable. Please allow microphone access in Settings.'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
 
     _startTime = DateTime.now();
     _speech.listen(
@@ -437,13 +453,10 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   String _clean(String s) =>
       s.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
 
-  int _countMatches(List<String> target, List<String> spoken) {
-    int m = 0;
-    for (int i = 0; i < spoken.length && i < target.length; i++) {
-      if (spoken[i] == target[i]) m++;
-    }
-    return m;
-  }
+  /// Counts matched words using Levenshtein similarity (threshold ≥ 0.75).
+  /// "elefant" vs "elephant" → similarity ≈ 0.78 → counted as correct.
+  int _countMatches(List<String> target, List<String> spoken) =>
+      countFuzzyMatches(target, spoken);
 
   // ── Navigation ───────────────────────────────────────────────────────────
   void _nextSentence() async {
@@ -468,6 +481,14 @@ class _ReadWithMePageState extends State<ReadWithMePage>
           ? 0
           : captured.trim().split(RegExp(r'\s+')).length;
       wpm = ((wc / secs) * 60).round();
+    }
+
+    // Accumulate active reading time toward today's daily goal.
+    if (_startTime != null) {
+      final readSecs = (_endTime ?? DateTime.now())
+          .difference(_startTime!)
+          .inSeconds;
+      await DailyGoalService.addReadingSeconds(readSecs);
     }
 
     await logActivityProgress(
