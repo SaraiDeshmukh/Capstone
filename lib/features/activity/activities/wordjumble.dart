@@ -7,6 +7,7 @@ import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 class WordJumbleExpandedPage extends StatefulWidget {
   const WordJumbleExpandedPage({super.key});
@@ -132,11 +133,12 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
           total: totalAttempts,
           level: currentLevel,
         );
+        // Grammar = 15 XP max
         final result = ActivityResult(
           activityName: 'Word Jumble',
           category: SkillCategory.Grammar,
-          pointsScored: score,
-          totalPoints: totalAttempts,
+          pointsScored: totalAttempts > 0 ? (score * 15 ~/ totalAttempts) : 0,
+          totalPoints: 15,
         );
         await UserProgressManager().addResult(result);
 
@@ -144,8 +146,7 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
           final nextCefr = UserSession.getNextCefrLevel();
           await UserSession.setCefrLevel(nextCefr);
         }
-        currentLevel = levels[currentIndex + 1];
-        await UserSession.setCefrLevel(currentLevel);
+        currentLevel = levels[currentIndex + 1]; // local difficulty only
 
         score = 0;
         streak = 0;
@@ -236,46 +237,6 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text('Sentence master! 🌟', style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFFFF0FB)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(currentLevel, style: AppText.head(52, color: AppColors.purple)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.purple, onTap: upgradeLevel),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final availableWords = currentWords.where((w) => !_usedWords.contains(w)).toList();
@@ -469,7 +430,12 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
         body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-    if (showLevelUp) return _levelUpScreen();
+    if (showLevelUp) return LevelUpScreen(
+      newLevel: currentLevel,
+      color: AppColors.purple,
+      message: 'Sentence master! 🌟',
+      onContinue: upgradeLevel,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

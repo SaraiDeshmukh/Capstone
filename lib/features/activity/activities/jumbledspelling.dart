@@ -4,6 +4,7 @@ import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 class JumbledSpellingPage extends StatefulWidget {
   const JumbledSpellingPage({super.key});
@@ -114,11 +115,12 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
         total: totalAttempts,
         level: currentLevel,
       );
+      // Spelling = 15 XP max
       final result = ActivityResult(
         activityName: 'Jumbled Spelling',
         category: SkillCategory.Spelling,
-        pointsScored: score,
-        totalPoints: totalAttempts,
+        pointsScored: totalAttempts > 0 ? (score * 15 ~/ totalAttempts) : 0,
+        totalPoints: 15,
       );
       await UserProgressManager().addResult(result);
 
@@ -135,7 +137,6 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
         showLevelUp = false;
       });
 
-      await UserSession.setCefrLevel(newLevel);
       _loadNewQuestionSet();
     }
   }
@@ -220,46 +221,6 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text('Word wizard! 🌟', style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFCCF5F2), Color(0xFFFFF0FB)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(currentLevel, style: AppText.head(52, color: AppColors.teal)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.teal, onTap: _handleLevelUp),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final task = levelWords[currentIndex];
@@ -440,7 +401,12 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
 
   @override
   Widget build(BuildContext context) {
-    if (showLevelUp) return _levelUpScreen();
+    if (showLevelUp) return LevelUpScreen(
+      newLevel: currentLevel,
+      color: AppColors.teal,
+      message: 'Word wizard! 🌟',
+      onContinue: _handleLevelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

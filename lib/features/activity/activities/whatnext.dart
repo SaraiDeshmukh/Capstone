@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
@@ -21,6 +22,7 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
 
   String _currentLevel = UserSession.cefrLevel;
   List<WhatHappensNextQuestion> _questions = [];
+  List<String> _shuffledOptions = [];
   int _index = 0;
   int _correctInARow = 0;
   int _score = 0;
@@ -49,14 +51,18 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
 
   void _loadLevel() {
     final levelQuestions = whatHappensNextQuestions.where((q) => q.level == _currentLevel).toList()..shuffle();
+    final taken = levelQuestions.take(10).toList();
     setState(() {
-      _questions = levelQuestions.take(10).toList();
+      _questions = taken;
       _index = 0;
       _score = 0;
       _correctInARow = 0;
       _feedback = '';
       _hasAnswered = false;
       _showLevelUpScreen = false;
+      _shuffledOptions = taken.isNotEmpty
+          ? (List<String>.from(taken[0].options)..shuffle())
+          : [];
     });
   }
 
@@ -94,10 +100,12 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
   }
 
   void _next() {
+    final nextIndex = (_index + 1) % _questions.length;
     setState(() {
       _feedback = '';
       _hasAnswered = false;
-      _index = (_index + 1) % _questions.length;
+      _index = nextIndex;
+      _shuffledOptions = List<String>.from(_questions[nextIndex].options)..shuffle();
     });
   }
 
@@ -110,21 +118,22 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
       total: _totalAttempts,
       level: _currentLevel,
     );
+    // Comprehension = 25 XP max
     final result = ActivityResult(
       activityName: 'What Happens Next?',
       category: SkillCategory.Comprehension,
-      pointsScored: _score,
-      totalPoints: _totalAttempts,
+      pointsScored: _totalAttempts > 0 ? (_score * 25 ~/ _totalAttempts) : 0,
+      totalPoints: 25,
     );
     await UserProgressManager().addResult(result);
     if (UserProgressManager().canLevelUpCEFR()) {
       final nextCefr = UserSession.getNextCefrLevel();
       await UserSession.setCefrLevel(nextCefr);
     }
+    // Advance in-session difficulty only — do NOT persist to UserSession unless canLevelUpCEFR passed
     final i = cefrLevels.indexOf(_currentLevel);
     if (i < cefrLevels.length - 1) {
       _currentLevel = cefrLevels[i + 1];
-      await UserSession.setCefrLevel(_currentLevel);
     }
     _score = 0;
     _correctInARow = 0;
@@ -212,46 +221,6 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("Super storytelling! 🌟", style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFEF3C7), Color(0xFFEDE9FE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(_currentLevel, style: AppText.head(52, color: AppColors.gold)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.gold, onTap: _levelUp),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final question = _questions[_index];
@@ -330,7 +299,7 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
         ),
         const SizedBox(height: 16),
         if (!_hasAnswered)
-          ...question.options.map((opt) => Padding(
+          ..._shuffledOptions.map((opt) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: GestureDetector(
               onTap: () => _checkAnswer(opt),
@@ -390,7 +359,12 @@ class _WhatHappensNextPageState extends State<WhatHappensNextPage>
         body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-    if (_showLevelUpScreen) return _levelUpScreen();
+    if (_showLevelUpScreen) return LevelUpScreen(
+      newLevel: _currentLevel,
+      color: AppColors.gold,
+      message: 'Super storytelling! 🌟',
+      onContinue: _levelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

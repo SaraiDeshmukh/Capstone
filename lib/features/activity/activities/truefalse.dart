@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
+import '../../../core/widgets/reading_ruler.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
@@ -120,25 +122,28 @@ class _TrueFalsePageState extends State<TrueFalsePage>
           total: totalAttempts,
           level: level,
         );
+        // Comprehension = 25 XP max; accuracy preserved
         final result = ActivityResult(
           activityName: 'True or False',
           category: SkillCategory.Comprehension,
-          pointsScored: _score,
-          totalPoints: totalAttempts,
+          pointsScored: totalAttempts > 0 ? (_score * 25 ~/ totalAttempts) : 0,
+          totalPoints: 25,
         );
         await UserProgressManager().addResult(result);
         if (UserProgressManager().canLevelUpCEFR()) {
           final nextCefr = UserSession.getNextCefrLevel();
           await UserSession.setCefrLevel(nextCefr);
         }
-        level = nextLevel;
-        await UserSession.setCefrLevel(nextLevel);
+        level = nextLevel; // local difficulty only
         totalAttempts = 0;
         _loadQuestions();
         showLevelUpScreen = true;
       });
     }
   }
+
+  bool _isAdvancedLevel(String lvl) =>
+      ['B1', 'B2', 'C1', 'C2'].contains(lvl);
 
   Future<void> _speakSentence(String text) async {
     setState(() => hasHeardSentence = true);
@@ -178,7 +183,9 @@ class _TrueFalsePageState extends State<TrueFalsePage>
             Text('True or False', style: AppText.head(26)),
             const SizedBox(height: 8),
             Text(
-              'Listen to the sentence, then decide — is the statement TRUE or FALSE?',
+              _isAdvancedLevel(level)
+                  ? 'Read the passage carefully, then decide — is the statement TRUE or FALSE?'
+                  : 'Listen to the sentence, then decide — is the statement TRUE or FALSE?',
               style: AppText.body(14, color: AppColors.inkSub),
               textAlign: TextAlign.center,
             ),
@@ -187,9 +194,16 @@ class _TrueFalsePageState extends State<TrueFalsePage>
         const SizedBox(height: 28),
         Text('How it works', style: AppText.head(17)),
         const SizedBox(height: 14),
-        _stepCard(Icons.volume_up_rounded, AppColors.teal,   'Listen',      'Tap the speaker to hear the sentence.'),
-        _stepCard(Icons.visibility_rounded, AppColors.purple, 'Read it',     'Tap "Show Statement" to see the claim.'),
-        _stepCard(Icons.thumbs_up_down_rounded, AppColors.pink, 'Judge it', 'Decide if the statement is True or False!'),
+        _stepCard(Icons.volume_up_rounded, AppColors.teal,
+            'Listen',
+            _isAdvancedLevel(level)
+                ? 'Tap the speaker to hear the passage read aloud.'
+                : 'Tap the speaker to hear the sentence.'),
+        _stepCard(Icons.visibility_rounded, AppColors.purple,
+            _isAdvancedLevel(level) ? 'Read the passage' : 'Read it',
+            'Tap "Show Statement" to see the claim.'),
+        _stepCard(Icons.thumbs_up_down_rounded, AppColors.pink,
+            'Judge it', 'Decide if the statement is True or False!'),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(16),
@@ -243,61 +257,6 @@ class _TrueFalsePageState extends State<TrueFalsePage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFD700), Color(0xFFF59E0B)],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("Brilliant work! Keep it up! 🌟",
-              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFEDE9FE), Color(0xFFCCF5F2)],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(level, style: AppText.head(52, color: AppColors.teal)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(
-            label: 'Keep Going!',
-            icon: Icons.arrow_forward_rounded,
-            color: AppColors.teal,
-            onTap: () => setState(() {
-              showLevelUpScreen = false;
-              showIntro = true;
-            }),
-          ),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final current = questions[currentIndex];
@@ -318,7 +277,7 @@ class _TrueFalsePageState extends State<TrueFalsePage>
               const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
               const SizedBox(width: 7),
               Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('$_correctInARow 🔥', style: AppText.head(14, color: AppColors.pink)),
+                Text('$_correctInARow', style: AppText.head(14, color: AppColors.pink)),
                 Text('Streak', style: AppText.body(10, color: AppColors.pink.withOpacity(0.75))),
               ]),
             ]),
@@ -353,62 +312,119 @@ class _TrueFalsePageState extends State<TrueFalsePage>
           ),
         ]),
         const SizedBox(height: 18),
-        // Sentence card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.border, width: 1.5),
-            boxShadow: AppShadows.card,
+        // Sentence → Statement card (sentence disappears when statement is revealed)
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.06),
+                end: Offset.zero,
+              ).animate(anim),
+              child: child,
+            ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              AppPill('Read this', bg: AppColors.tealLight, fg: AppColors.teal,
-                  icon: Icons.menu_book_rounded),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => _speakSentence(current.sentence),
-                child: Container(
-                  padding: const EdgeInsets.all(9),
+          child: showStatement
+              // ── Statement card ────────────────────────────────────────────
+              ? Container(
+                  key: const ValueKey('statement'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: AppColors.tealLight,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: AppColors.purple.withOpacity(0.35), width: 1.5),
+                    boxShadow: AppShadows.card,
                   ),
-                  child: const Icon(Icons.volume_up_rounded, color: AppColors.teal, size: 20),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 16),
-            Text(current.sentence,
-                style: AppText.passage(18), textAlign: TextAlign.left),
-            const SizedBox(height: 12),
-            if (!showStatement)
-              AppPrimaryBtn(
-                label: hasHeardSentence ? 'Show Statement' : 'Listen first, then tap',
-                icon: hasHeardSentence ? Icons.visibility_rounded : Icons.lock_rounded,
-                color: hasHeardSentence ? AppColors.teal : AppColors.inkMuted,
-                onTap: hasHeardSentence
-                    ? () => setState(() => showStatement = true)
-                    : () {},
-              )
-            else ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.purpleLight,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Text(
-                  '"${current.statement}"',
-                  style: AppText.head(16, color: AppColors.purple),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ]),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    AppPill('Is this true?',
+                        bg: AppColors.purpleLight, fg: AppColors.purple,
+                        icon: Icons.help_outline_rounded),
+                    const SizedBox(height: 18),
+                    Text(
+                      '"${current.statement}"',
+                      style: AppText.head(17, color: AppColors.purple),
+                      textAlign: TextAlign.center,
+                    ),
+                  ]),
+                )
+              // ── Sentence / Passage card ───────────────────────────────────
+              : Builder(builder: (_) {
+                  final isPassage = current.sentence.contains('. ') &&
+                      current.sentence.split('. ').length > 2;
+                  return Container(
+                    key: const ValueKey('sentence'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.border, width: 1.5),
+                      boxShadow: AppShadows.card,
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        AppPill(
+                          isPassage ? 'Read the passage' : 'Read this',
+                          bg: AppColors.tealLight, fg: AppColors.teal,
+                          icon: Icons.menu_book_rounded,
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => _speakSentence(current.sentence),
+                          child: Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: AppColors.tealLight,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: const Icon(Icons.volume_up_rounded,
+                                color: AppColors.teal, size: 20),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+                      if (isPassage) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.pageBg,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                                color: AppColors.teal.withOpacity(0.15),
+                                width: 1),
+                          ),
+                          child: Text(
+                            current.sentence,
+                            style: AppText.passage(15),
+                            textAlign: TextAlign.left,
+                          ),
+                        ),
+                      ] else
+                        Text(current.sentence,
+                            style: AppText.passage(18),
+                            textAlign: TextAlign.left),
+                      const SizedBox(height: 14),
+                      AppPrimaryBtn(
+                        label: hasHeardSentence
+                            ? 'Show Statement'
+                            : 'Listen first, then tap',
+                        icon: hasHeardSentence
+                            ? Icons.visibility_rounded
+                            : Icons.lock_rounded,
+                        color: hasHeardSentence
+                            ? AppColors.teal
+                            : AppColors.inkMuted,
+                        onTap: hasHeardSentence
+                            ? () => setState(() => showStatement = true)
+                            : () {},
+                      ),
+                    ]),
+                  );
+                }),
         ),
         const SizedBox(height: 20),
         if (showStatement && !hasAnswered) ...[
@@ -484,7 +500,7 @@ class _TrueFalsePageState extends State<TrueFalsePage>
                   ),
                   const SizedBox(width: 14),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(wasCorrect ? 'Amazing! 🌟' : 'Keep going!',
+                    Text(wasCorrect ? 'Amazing!' : 'Keep going!',
                         style: AppText.head(15,
                             color: wasCorrect ? AppColors.success : AppColors.error)),
                     const SizedBox(height: 3),
@@ -517,7 +533,12 @@ class _TrueFalsePageState extends State<TrueFalsePage>
         body: Center(child: Lottie.asset('assets/confetti.json', repeat: false)),
       );
     }
-    if (showLevelUpScreen) return _levelUpScreen();
+    if (showLevelUpScreen) return LevelUpScreen(
+      newLevel: level,
+      color: AppColors.teal,
+      message: 'Brilliant work! Keep it up!',
+      onContinue: () => setState(() { showLevelUpScreen = false; showIntro = true; }),
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(
@@ -535,7 +556,11 @@ class _TrueFalsePageState extends State<TrueFalsePage>
                 ),
               ],
       ),
-      body: showIntro ? _introScreen() : _activityScreen(),
+      body: ReadingRulerOverlay(
+        child: DyslexiaReadingWidth(
+          child: showIntro ? _introScreen() : _activityScreen(),
+        ),
+      ),
     );
   }
 }

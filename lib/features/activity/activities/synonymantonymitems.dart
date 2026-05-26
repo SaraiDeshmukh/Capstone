@@ -6,6 +6,7 @@ import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 class SynAntMatchPage extends StatefulWidget {
   const SynAntMatchPage({super.key});
@@ -71,7 +72,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
         _correctInARow++;
         _score++;
         _wasCorrect = true;
-        _feedback = 'Brilliant! 🌟';
+        _feedback = 'Brilliant!';
         _iconController.forward(from: 0);
         if (_correctInARow >= 10) {
           _showConfetti = true;
@@ -126,19 +127,19 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
           total: totalAttempts,
           level: _currentLevel,
         );
+        // Vocabulary = 25 XP max
         final result = ActivityResult(
           activityName: 'Synonym & Antonym Match',
           category: SkillCategory.Vocabulary,
-          pointsScored: _score,
-          totalPoints: totalAttempts,
+          pointsScored: totalAttempts > 0 ? (_score * 25 ~/ totalAttempts) : 0,
+          totalPoints: 25,
         );
         await UserProgressManager().addResult(result);
         if (UserProgressManager().canLevelUpCEFR()) {
           final nextCefr = UserSession.getNextCefrLevel();
           await UserSession.setCefrLevel(nextCefr);
         }
-        _currentLevel = nextLevel;
-        await UserSession.setCefrLevel(nextLevel);
+        _currentLevel = nextLevel; // local difficulty only
         totalAttempts = 0;
         _showLevelUp = false;
         _loadQuestionsForLevel(_currentLevel);
@@ -226,47 +227,6 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("Amazing vocab skills! 🌟",
-              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(_currentLevel, style: AppText.head(52, color: AppColors.teal)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, color: AppColors.teal, onTap: _levelUp),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final question = _questions[_currentIndex];
@@ -291,7 +251,7 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
               const SizedBox(width: 6),
-              Text('$_correctInARow 🔥', style: AppText.head(13, color: AppColors.pink)),
+              Text('$_correctInARow', style: AppText.head(13, color: AppColors.pink)),
             ]),
           ),
           const SizedBox(width: 10),
@@ -393,7 +353,12 @@ class _SynAntMatchPageState extends State<SynAntMatchPage>
         body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-    if (_showLevelUp) return _levelUpScreen();
+    if (_showLevelUp) return LevelUpScreen(
+      newLevel: _currentLevel,
+      color: AppColors.teal,
+      message: 'Amazing vocab skills!',
+      onContinue: _levelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

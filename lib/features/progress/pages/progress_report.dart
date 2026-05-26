@@ -1333,49 +1333,19 @@ class _ProgressReportPageState extends State<ProgressReportPage>
 
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                boxShadow: AppShadows.soft,
-              ),
-              child: const Icon(Icons.arrow_back_ios_new,
-                  size: 16, color: AppColors.ink),
-            ),
-          ),
-        ),
-        title: Column(children: [
-          Text(
-            widget.targetName != null
-                ? '${widget.targetName}\'s Report'
-                : 'Progress Report',
-            style: AppText.head(18),
-          ),
-          Text(
+      appBar: AppBarWidget(
+        title: widget.targetName != null
+            ? '${widget.targetName}\'s Report'
+            : 'Progress Report',
+        subtitle:
             'Level ${_isEducatorView ? _studentCefrLevel : UserSession.cefrLevel}',
-            style: AppText.body(12, color: AppColors.inkSub),
-          ),
-        ]),
-        centerTitle: true,
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.purple),
-              onPressed: () {
-                _loadProgressData();
-                _loadLevelProgression();
-              },
-            ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            onPressed: () {
+              _loadProgressData();
+              _loadLevelProgression();
+            },
           ),
         ],
       ),

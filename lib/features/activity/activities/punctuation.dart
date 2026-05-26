@@ -95,11 +95,12 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
         total: _totalAttempts,
         level: _currentLevel,
       );
+      // Fluency = 20 XP max
       final result = ActivityResult(
         activityName: 'Punctuation & Expression',
         category: SkillCategory.Grammar,
-        pointsScored: _totalCorrect,
-        totalPoints: _totalAttempts,
+        pointsScored: _totalAttempts > 0 ? (_totalCorrect * 20 ~/ _totalAttempts) : 0,
+        totalPoints: 20,
       );
       await UserProgressManager().addResult(result);
 
@@ -116,7 +117,6 @@ class _PunctuationExpressionPageState extends State<PunctuationExpressionPage>
         _submitted = false;
       });
 
-      await UserSession.setCefrLevel(newLevel);
       await UserSession.setCorrectInARow(0);
       _loadQuestions();
 

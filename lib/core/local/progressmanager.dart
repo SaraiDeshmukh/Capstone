@@ -53,6 +53,10 @@ class UserProgressManager with ChangeNotifier {
   UserProgressManager._internal();
 
   final List<ActivityResult> _results = [];
+
+  /// All activity results (read-only view).
+  List<ActivityResult> get results => List.unmodifiable(_results);
+
 Future<void> addResult(ActivityResult result) async {
   _results.add(result);
   await _saveResultsToPrefs();

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/widgets/reading_ruler.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
+import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 class TongueTwisterChallenge extends StatefulWidget {
   const TongueTwisterChallenge({super.key});
@@ -35,6 +39,9 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   int totalAttempts = 0;
   String _currentLevel = UserSession.cefrLevel;
 
+  // TTS playback speed — overrides the per-level default when user picks one.
+  double _ttsRate = 0.5;
+
   final List<String> levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   List<TongueTwister> _twisters = [];
 
@@ -43,10 +50,22 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     super.initState();
     _loadTwisters();
     _initSpeech();
+    _loadSpeed();
     _iconController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
+  }
+
+  Future<void> _loadSpeed() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getDouble('ttTwisterRate');
+    if (saved != null && mounted) setState(() => _ttsRate = saved);
+  }
+
+  Future<void> _saveSpeed(double rate) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('ttTwisterRate', rate);
   }
 
   @override
@@ -68,6 +87,9 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     _submitted = false;
     _passed = false;
     totalAttempts = 0;
+    // Use level default as the initial speed (SharedPreferences overrides this
+    // in _loadSpeed() if the user previously chose a different speed).
+    _ttsRate = _ttsRateForLevel(_currentLevel);
   }
 
   Future<void> _initSpeech() async {
@@ -75,10 +97,9 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   }
 
   Future<void> _speak(String text) async {
-    final rate = _ttsRateForLevel(_currentLevel);
     final pitch = _ttsPitchForLevel(_currentLevel);
     await _tts.setLanguage('en-US');
-    await _tts.setSpeechRate(rate);
+    await _tts.setSpeechRate(_ttsRate);
     await _tts.setPitch(pitch);
     await _tts.speak(text);
   }
@@ -98,9 +119,9 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
         });
       },
       listenFor: const Duration(seconds: 120),
-      pauseFor: const Duration(seconds: 20),
+      pauseFor: const Duration(seconds: 3),
       partialResults: true,
-      localeId: 'en_IN',
+      localeId: 'en_US',
     );
 
     setState(() => _isListening = true);
@@ -112,38 +133,70 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     setState(() => _isListening = false);
   }
 
+  // ── Levenshtein distance helper ───────────────────────────────────────────
+  int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    final List<List<int>> dp = List.generate(
+      a.length + 1,
+      (i) => List.generate(b.length + 1, (j) => i == 0 ? j : (j == 0 ? i : 0)),
+    );
+    for (int i = 1; i <= a.length; i++) {
+      for (int j = 1; j <= b.length; j++) {
+        dp[i][j] = a[i - 1] == b[j - 1]
+            ? dp[i - 1][j - 1]
+            : 1 + [dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]].reduce((x, y) => x < y ? x : y);
+      }
+    }
+    return dp[a.length][b.length];
+  }
+
+  /// Words are "similar" when they are identical or differ by at most 1 edit.
+  /// This gives credit for minor STT mishearing (e.g. "she" → "the").
+  bool _isSimilar(String a, String b) {
+    if (a == b) return true;
+    final maxLen = a.length > b.length ? a.length : b.length;
+    if (maxLen <= 3) return a == b;          // very short words: exact only
+    return _levenshtein(a, b) <= 1;
+  }
+
+  List<String> _normalise(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r"[^\w\s']"), '')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+
   void _evaluate() {
     final target = _twisters[_currentIndex].text;
     final duration = DateTime.now().difference(_startTime ?? DateTime.now());
     totalAttempts++;
 
-    List<String> spokenWords =
-        _spokenText
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^\w\s]'), '')
-            .split(' ')
-            .where((w) => w.isNotEmpty)
-            .toList();
+    final List<String> spokenWords = _normalise(_spokenText);
+    final List<String> targetWords = _normalise(target);
 
-    List<String> targetWords =
-        target
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^\w\s]'), '')
-            .split(' ')
-            .where((w) => w.isNotEmpty)
-            .toList();
-
+    // Set-based fuzzy matching: for every target word, check whether the
+    // spoken word list contains a similar word (allows reordering & near-misses).
+    // We consume matched spoken words so the same spoken word can't match twice.
+    final available = List<String>.from(spokenWords);
     int matched = 0;
-    for (int i = 0; i < targetWords.length && i < spokenWords.length; i++) {
-      if (spokenWords[i] == targetWords[i]) matched++;
+    for (final tw in targetWords) {
+      final idx = available.indexWhere((sw) => _isSimilar(tw, sw));
+      if (idx != -1) {
+        matched++;
+        available.removeAt(idx);
+      }
     }
 
     setState(() {
       _accuracy =
           targetWords.isEmpty ? 0 : (matched / targetWords.length) * 100;
-      _wps = spokenWords.length / (duration.inMilliseconds / 1000);
+      _wps = spokenWords.isEmpty
+          ? 0
+          : spokenWords.length / (duration.inMilliseconds / 1000);
       _submitted = true;
-      _passed = matched >= targetWords.length * 0.8;
+      _passed = matched >= targetWords.length * 0.75; // 75% threshold
     });
 
     if (_passed) {
@@ -180,9 +233,20 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
         level: _currentLevel,
         wpm: 0,
       );
+      // Reading Fluency = 20 XP max
+      final result = ActivityResult(
+        activityName: 'Tongue Twister Challenge',
+        category: SkillCategory.ReadingFluency,
+        pointsScored: totalAttempts > 0 ? (_score * 20 ~/ totalAttempts) : 0,
+        totalPoints: 20,
+      );
+      await UserProgressManager().addResult(result);
+      if (UserProgressManager().canLevelUpCEFR()) {
+        final nextCefr = UserSession.getNextCefrLevel();
+        await UserSession.setCefrLevel(nextCefr);
+      }
 
-      _currentLevel = nextLevel;
-      await UserSession.setCefrLevel(nextLevel);
+      _currentLevel = nextLevel; // local difficulty only
 
       setState(() {
         totalAttempts = 0;
@@ -192,6 +256,49 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
         _loadTwisters();
       });
     }
+  }
+
+  // ── Speed control ──────────────────────────────────────────────────────────
+  Widget _speedControl() {
+    const speeds = [
+      (emoji: '🐢', label: 'Slow',   rate: 0.3),
+      (emoji: '📖', label: 'Normal', rate: 0.5),
+      (emoji: '🐇', label: 'Fast',   rate: 0.7),
+    ];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: speeds.map((s) {
+        final selected = (_ttsRate - s.rate).abs() < 0.05;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: GestureDetector(
+            onTap: () async {
+              setState(() => _ttsRate = s.rate);
+              await _saveSpeed(s.rate);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.pink : AppColors.pinkLight,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                boxShadow: selected ? AppShadows.soft : [],
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(s.emoji, style: const TextStyle(fontSize: 14)),
+                const SizedBox(width: 5),
+                Text(
+                  s.label,
+                  style: AppText.head(12,
+                    color: selected ? Colors.white : AppColors.pink,
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+      }).toList(),
+    );
   }
 
   double _ttsRateForLevel(String level) {
@@ -253,7 +360,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
         const SizedBox(height: 28),
         _stepCard(Icons.volume_up_rounded,        AppColors.teal, 'Hear it first', 'Tap the speaker to hear how it sounds.'),
         _stepCard(Icons.mic_rounded,               AppColors.pink, 'Say it aloud',  'Tap the mic and read the twister clearly.'),
-        _stepCard(Icons.speed_rounded,             AppColors.gold, 'Get 80%+',      'Match at least 80% of words to pass!'),
+        _stepCard(Icons.speed_rounded,             AppColors.gold, 'Get 75%+',      'Match at least 75% of words to pass!'),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(16),
@@ -298,57 +405,6 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text('Fluency champion! 🌟', style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFF0FB), Color(0xFFCCF5F2)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(_currentLevel, style: AppText.head(52, color: AppColors.pink)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(
-            label: 'Keep Going!',
-            icon: Icons.arrow_forward_rounded,
-            color: AppColors.pink,
-            onTap: () {
-              _loadTwisters();
-              setState(() {
-                _showLevelUpScreen = false;
-                _showIntro = true;
-              });
-            },
-          ),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final twister = _twisters[_currentIndex];
@@ -401,8 +457,28 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
             boxShadow: AppShadows.card,
           ),
           child: Column(children: [
-            AppPill('Speak clearly!', bg: AppColors.pinkLight, fg: AppColors.pink, icon: Icons.record_voice_over_rounded),
-            const SizedBox(height: 20),
+            // Header row: pill + listen button
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                AppPill('Speak clearly!', bg: AppColors.pinkLight, fg: AppColors.pink, icon: Icons.record_voice_over_rounded),
+                GestureDetector(
+                  onTap: () => _speak(twister.text),
+                  child: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppColors.tealLight,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: const Icon(Icons.volume_up_rounded, color: AppColors.teal, size: 20),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Speed picker
+            _speedControl(),
+            const SizedBox(height: 18),
             Text(
               twister.text,
               style: AppText.passage(20),
@@ -411,42 +487,26 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
           ]),
         ),
         const SizedBox(height: 24),
-        // Mic + TTS buttons
-        Row(children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: _isListening ? _stopChallenge : _startChallenge,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  gradient: _isListening
-                      ? LinearGradient(colors: [AppColors.error, AppColors.error.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight)
-                      : LinearGradient(colors: [AppColors.pink, AppColors.pink.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: AppShadows.glow(_isListening ? AppColors.error : AppColors.pink),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 22),
-                  const SizedBox(width: 8),
-                  Text(_isListening ? 'Stop' : 'Start Speaking', style: AppText.head(15, color: Colors.white)),
-                ]),
-              ),
+        // Mic button
+        GestureDetector(
+          onTap: _isListening ? _stopChallenge : _startChallenge,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              gradient: _isListening
+                  ? LinearGradient(colors: [AppColors.error, AppColors.error.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight)
+                  : LinearGradient(colors: [AppColors.pink, AppColors.pink.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: AppShadows.glow(_isListening ? AppColors.error : AppColors.pink),
             ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 22),
+              const SizedBox(width: 8),
+              Text(_isListening ? 'Stop' : 'Start Speaking', style: AppText.head(15, color: Colors.white)),
+            ]),
           ),
-          const SizedBox(width: 12),
-          GestureDetector(
-            onTap: () => _speak(twister.text),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.tealLight,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.teal.withOpacity(0.3), width: 1.5),
-              ),
-              child: const Icon(Icons.volume_up_rounded, color: AppColors.teal, size: 24),
-            ),
-          ),
-        ]),
+        ),
         if (_spokenText.isNotEmpty || _submitted) ...[
           const SizedBox(height: 18),
           Container(
@@ -468,12 +528,12 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: (_accuracy >= 80 ? AppColors.successLight : AppColors.errorLight),
+                      color: (_accuracy >= 75 ? AppColors.successLight : AppColors.errorLight),
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       '${_accuracy.toStringAsFixed(0)}% matched',
-                      style: AppText.head(13, color: _accuracy >= 80 ? AppColors.success : AppColors.error),
+                      style: AppText.head(13, color: _accuracy >= 75 ? AppColors.success : AppColors.error),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -529,7 +589,12 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUpScreen) return _levelUpScreen();
+    if (_showLevelUpScreen) return LevelUpScreen(
+      newLevel: _currentLevel,
+      color: AppColors.pink,
+      message: 'Fluency champion! 🌟',
+      onContinue: () { _loadTwisters(); setState(() { _showLevelUpScreen = false; _showIntro = true; }); },
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(
@@ -542,7 +607,11 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
           ),
         ],
       ),
-      body: _showIntro ? _introScreen() : _activityScreen(),
+      body: ReadingRulerOverlay(
+        child: DyslexiaReadingWidth(
+          child: _showIntro ? _introScreen() : _activityScreen(),
+        ),
+      ),
     );
   }
 }

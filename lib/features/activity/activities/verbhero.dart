@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/widgets/levelup_screen.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
@@ -108,11 +109,12 @@ class _VerbHeroPageState extends State<VerbHeroPage>
         total: _totalAttempts,
         level: _currentLevel,
       );
+      // Grammar = 15 XP max
       final result = ActivityResult(
         activityName: 'Verb Hero',
         category: SkillCategory.Grammar,
-        pointsScored: _score,
-        totalPoints: _totalAttempts,
+        pointsScored: _totalAttempts > 0 ? (_score * 15 ~/ _totalAttempts) : 0,
+        totalPoints: 15,
       );
       await UserProgressManager().addResult(result);
       if (UserProgressManager().canLevelUpCEFR()) {
@@ -210,52 +212,6 @@ class _VerbHeroPageState extends State<VerbHeroPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("You're a Verb Hero! 🌟",
-              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFDCFCE7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(_currentLevel, style: AppText.head(52, color: AppColors.success)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(
-            label: 'Keep Going!',
-            icon: Icons.arrow_forward_rounded,
-            color: AppColors.success,
-            onTap: _levelUp,
-          ),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final question = _questions[_currentIndex];
@@ -387,7 +343,12 @@ class _VerbHeroPageState extends State<VerbHeroPage>
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUp) return _levelUpScreen();
+    if (_showLevelUp) return LevelUpScreen(
+      newLevel: _currentLevel,
+      color: AppColors.success,
+      message: "You're a Verb Hero! 🌟",
+      onContinue: _levelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

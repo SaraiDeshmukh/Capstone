@@ -7,6 +7,7 @@ import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 class FlashcardExplorer extends StatefulWidget {
   const FlashcardExplorer({super.key});
@@ -156,19 +157,19 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
           level: currentLevel,
           wpm: 0,
         );
+        // Vocabulary = 25 XP max
         final result = ActivityResult(
           activityName: 'Flashcard Explorer',
           category: SkillCategory.Vocabulary,
-          pointsScored: correctAnswers,
-          totalPoints: totalAttempts,
+          pointsScored: totalAttempts > 0 ? (correctAnswers * 25 ~/ totalAttempts) : 0,
+          totalPoints: 25,
         );
         await UserProgressManager().addResult(result);
         if (UserProgressManager().canLevelUpCEFR()) {
           final nextCefr = UserSession.getNextCefrLevel();
           await UserSession.setCefrLevel(nextCefr);
         }
-        currentLevel = nextLevel;
-        await UserSession.setCefrLevel(currentLevel);
+        currentLevel = nextLevel; // local difficulty only
         totalAttempts = 0;
         correctAnswers = 0;
         streak = 0;
@@ -282,58 +283,6 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
   }
 
   // ── Level-up screen ────────────────────────────────────────────────────────
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFD700), Color(0xFFF59E0B)],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("You're amazing! Keep exploring! 🌟",
-              style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFEDE9FE), Color(0xFFFFF0FB)],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(currentLevel, style: AppText.head(52, color: AppColors.pink)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(
-            label: 'Keep Going!',
-            icon: Icons.arrow_forward_rounded,
-            color: AppColors.pink,
-            onTap: _levelUp,
-          ),
-        ]),
-      ),
-    ),
-  );
 
   // ── Stats row ──────────────────────────────────────────────────────────────
   Widget _statsRow() => Row(children: [
@@ -604,7 +553,12 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
 
   @override
   Widget build(BuildContext context) {
-    if (showLevelUp) return _levelUpScreen();
+    if (showLevelUp) return LevelUpScreen(
+      newLevel: currentLevel,
+      color: AppColors.purple,
+      message: "You're amazing! Keep exploring! 🌟",
+      onContinue: _levelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

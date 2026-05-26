@@ -115,11 +115,12 @@ class _MatchTheWordPageState extends State<MatchTheWordPage>
         total: totalAttempts,
         level: currentLevel,
       );
+      // Spelling = 15 XP max
       final result = ActivityResult(
         activityName: 'Match the Word',
         category: SkillCategory.Spelling,
-        pointsScored: score,
-        totalPoints: totalAttempts,
+        pointsScored: totalAttempts > 0 ? (score * 15 ~/ totalAttempts) : 0,
+        totalPoints: 15,
       );
       await UserProgressManager().addResult(result);
       if (UserProgressManager().canLevelUpCEFR()) {
@@ -133,7 +134,6 @@ class _MatchTheWordPageState extends State<MatchTheWordPage>
         score = 0;
         totalAttempts = 0;
       });
-      await UserSession.setCefrLevel(newLevel);
       _loadQuestions();
       if (!mounted) return;
       showDialog(

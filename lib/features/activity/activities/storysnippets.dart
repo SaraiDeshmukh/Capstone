@@ -9,6 +9,7 @@ import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/widgets/levelup_screen.dart';
 
 DateTime? _startTime;
 DateTime? _endTime;
@@ -122,7 +123,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
       if (_wasCorrect) {
         score++;
         correctStreak++;
-        _feedback = 'Great answer! 🌟';
+        _feedback = 'Great answer!';
         _iconController.forward(from: 0);
         if (correctStreak >= 10 && levelIndex < levels.length - 1) {
           _showConfetti = true;
@@ -169,18 +170,18 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
           total: totalAttempts,
           level: levels[levelIndex],
         );
+        // Comprehension = 25 XP max
         final result = ActivityResult(
           activityName: 'Story Snippets',
           category: SkillCategory.Comprehension,
-          pointsScored: score,
-          totalPoints: totalAttempts,
+          pointsScored: totalAttempts > 0 ? (score * 25 ~/ totalAttempts) : 0,
+          totalPoints: 25,
         );
         await UserProgressManager().addResult(result);
         if (UserProgressManager().canLevelUpCEFR()) {
           final nextCefr = UserSession.getNextCefrLevel();
           await UserSession.setCefrLevel(nextCefr);
         }
-        await UserSession.setCefrLevel(levels[levelIndex]);
         score = 0;
         correctStreak = 0;
         totalAttempts = 0;
@@ -268,46 +269,6 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
     );
   }
 
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFD700), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("What a storyteller! 🌟", style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFFEF3C7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(levels[levelIndex], style: AppText.head(52, color: AppColors.purple)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          AppPrimaryBtn(label: 'Keep Going!', icon: Icons.arrow_forward_rounded, onTap: _levelUp),
-        ]),
-      ),
-    ),
-  );
 
   Widget _activityScreen() {
     final current = currentStories[_currentIndex];
@@ -326,7 +287,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
               const SizedBox(width: 6),
-              Text('$correctStreak 🔥', style: AppText.head(13, color: AppColors.pink)),
+              Text('$correctStreak', style: AppText.head(13, color: AppColors.pink)),
             ]),
           ),
           const SizedBox(width: 10),
@@ -486,7 +447,12 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
         body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
       );
     }
-    if (_showLevelUp) return _levelUpScreen();
+    if (_showLevelUp) return LevelUpScreen(
+      newLevel: levels[(levelIndex + 1).clamp(0, levels.length - 1)],
+      color: AppColors.purple,
+      message: 'What a storyteller!',
+      onContinue: _levelUp,
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
       appBar: AppBarWidget(

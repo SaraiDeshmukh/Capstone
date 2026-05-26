@@ -87,12 +87,7 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text('Educator Dashboard', style: AppText.head(18)),
-        centerTitle: true,
-      ),
+      appBar: AppBarWidget(title: 'Educator Dashboard'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -484,7 +479,7 @@ class _StudentDetailSheetState extends State<_StudentDetailSheet> {
                   label: 'Avg Accuracy',
                   value: _summary!.accuracyPct,
                   icon: Icons.track_changes_rounded,
-                  color: const Color(0xFF2EC4B6),
+                  color: AppColors.teal,
                 ),
                 if (_summary!.levels.isNotEmpty) ...[
                   const SizedBox(width: 10),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../../../core/widgets/reading_ruler.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
+import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/services/ai_coach_service.dart';
 import '../../../core/services/whisper_service.dart';
 import '../../../core/config/app_secrets.dart';
@@ -499,11 +501,13 @@ class _ReadWithMePageState extends State<ReadWithMePage>
       total: _index + 1,
       level: _level,
     );
+    // Fluency = 20 XP max
+    final _total = _index + 1;
     final result = ActivityResult(
       activityName: 'Read With Me',
       category: SkillCategory.ReadingFluency,
-      pointsScored: _totalCorrect,
-      totalPoints: _index + 1,
+      pointsScored: _total > 0 ? (_totalCorrect * 20 ~/ _total) : 0,
+      totalPoints: 20,
     );
     await UserProgressManager().addResult(result);
     if (UserProgressManager().canLevelUpCEFR()) {
@@ -526,8 +530,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   Future<void> _levelUp() async {
     final i = _levels.indexOf(_level);
     if (i < _levels.length - 1) {
-      _level = _levels[i + 1];
-      await UserSession.setCefrLevel(_level);
+      _level = _levels[i + 1]; // local difficulty only
       _correctInARow = 0;
       _loadSentences();
       _index = 0;
@@ -630,48 +633,32 @@ class _ReadWithMePageState extends State<ReadWithMePage>
 
   @override
   Widget build(BuildContext context) {
-    if (_showLevelUp) return _levelUpScreen();
+    if (_showLevelUp) return LevelUpScreen(
+      newLevel: _level,
+      color: AppColors.purple,
+      message: "You're incredible! Keep reading! 🌟",
+      onContinue: () => setState(() { _showIntro = true; _showLevelUp = false; }),
+    );
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: _appBar(),
-      body: _showIntro ? _introScreen() : _activityScreen(),
-    );
-  }
-
-  // ── AppBar ───────────────────────────────────────────────────────────────
-  PreferredSizeWidget _appBar() => AppBar(
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    leading: Padding(
-      padding: const EdgeInsets.only(left: 12),
-      child: GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            boxShadow: AppShadows.soft,
-          ),
-          child: const Icon(Icons.arrow_back_ios_new, size: 16, color: AppColors.ink),
+      appBar: AppBarWidget(
+        title: 'Read With Me',
+        subtitle: _showIntro ? null : 'Level $_level',
+        actions: [
+          if (!_showIntro)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: _Pill(_level, icon: Icons.military_tech_outlined),
+            ),
+        ],
+      ),
+      body: ReadingRulerOverlay(
+        child: DyslexiaReadingWidth(
+          child: _showIntro ? _introScreen() : _activityScreen(),
         ),
       ),
-    ),
-    title: Column(children: [
-      Text('Read With Me', style: AppText.head(18)),
-      if (!_showIntro)
-        Text('Level $_level', style: AppText.body(12, color: AppColors.inkSub)),
-    ]),
-    centerTitle: true,
-    actions: [
-      if (!_showIntro)
-        Padding(
-          padding: const EdgeInsets.only(right: 14),
-          child: _Pill(_level, icon: Icons.military_tech_outlined),
-        ),
-    ],
-  );
+    );
+  }
 
   // ─────────────────────────────────────────────────────────────────────────
   // INTRO SCREEN
@@ -817,7 +804,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   // ── Stats row ────────────────────────────────────────────────────────────
   Widget _statsRow() => Row(children: [
     _StatChip(
-      value: '$_correctInARow 🔥',
+      value: '$_correctInARow',
       label: 'Streak',
       accent: AppColors.pink,
       icon: Icons.local_fire_department_rounded,
@@ -1100,7 +1087,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
-                  ok ? 'Amazing! 🌟' : 'Keep going!',
+                  ok ? 'Amazing!' : 'Keep going!',
                   style: AppText.head(15, color: ok ? AppColors.success : AppColors.error),
                 ),
                 const SizedBox(height: 3),
@@ -1197,58 +1184,4 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   // ─────────────────────────────────────────────────────────────────────────
   // LEVEL-UP SCREEN
   // ─────────────────────────────────────────────────────────────────────────
-  Widget _levelUpScreen() => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          // Trophy
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFD700), Color(0xFFF59E0B)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.glow(AppColors.gold),
-            ),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 58),
-          ),
-          const SizedBox(height: 32),
-          Text('Level Up!', style: AppText.head(36)),
-          const SizedBox(height: 10),
-          Text("You're incredible! Keep reading! 🌟", style: AppText.body(17, color: AppColors.inkSub), textAlign: TextAlign.center),
-          const SizedBox(height: 28),
-          // New level badge
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFEDE9FE), Color(0xFFCCF5F2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(children: [
-              Text('New Level', style: AppText.body(14, color: AppColors.inkSub)),
-              const SizedBox(height: 6),
-              Text(_level, style: AppText.head(52, color: AppColors.purple)),
-            ]),
-          ),
-          const SizedBox(height: 40),
-          _PrimaryBtn(
-            label: 'Keep Going!',
-            icon: Icons.arrow_forward_rounded,
-            onTap: () => setState(() { _showIntro = true; _showLevelUp = false; }),
-          ),
-        ]),
-      ),
-    ),
-  );
 }

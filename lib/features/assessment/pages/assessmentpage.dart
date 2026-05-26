@@ -305,26 +305,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
 
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: GestureDetector(
-            onTap: () => Navigator.maybePop(context),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  boxShadow: AppShadows.soft),
-              child: const Icon(Icons.arrow_back_ios_new, size: 16, color: AppColors.ink),
-            ),
-          ),
-        ),
-        title: Text('CEFR Assessment', style: AppText.head(18)),
-        centerTitle: true,
-      ),
+      appBar: AppBarWidget(title: 'CEFR Assessment'),
       body: Stack(
         alignment: Alignment.center,
         children: [
