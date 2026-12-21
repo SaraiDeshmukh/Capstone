@@ -3,12 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:first_app/core/theme/ds.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:lottie/lottie.dart';
 import 'dart:math';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/services/speech/voice_recorder.dart';
 import '../../../core/utils/string_similarity.dart';
+import '../../../core/widgets/voice_panel.dart';
 
 class UnifiedAssessmentStepper extends StatefulWidget {
   const UnifiedAssessmentStepper({super.key});
@@ -19,21 +20,16 @@ class UnifiedAssessmentStepper extends StatefulWidget {
 class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
     with SingleTickerProviderStateMixin {
   int _currentStep = 0;
-  final stt.SpeechToText _speech = stt.SpeechToText();
-  bool   _isListening              = false;
+  late final VoiceRecorder _voice =
+      VoiceRecorder(onChanged: _onVoiceChanged, onFinished: (_) {});
   String _spokenText               = '';
   String _comprehensionAnswer      = '';
-  bool   _isComprehension          = false;
   bool   _hasReadComprehensionText = false;
   bool   _showLottie               = false;
   bool   _showFeedbackIcon         = false;
   bool   _lastAnswerCorrect        = false;
 
   late AnimationController _feedbackController;
-
-  DateTime? _startTime;
-  DateTime? _endTime;
-  double _confidence = 1.0;
 
   List<CEFRActivity> readingTasks         = [];
   List<CEFRActivity> comprehensionTasks   = [];
@@ -147,27 +143,22 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
 
   @override
   void dispose() {
+    _voice.dispose();
     _feedbackController.dispose();
     for (final c in _spellingControllers) { c.dispose(); }
     super.dispose();
   }
 
   // ── helpers ───────────────────────────────────────────────────────────────
-  String _normalize(String text) =>
-      text.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '').trim();
-
   void _clearSpeechFields() {
-    if (_isListening) _speech.stop();
+    _voice.cancel();
     setState(() {
       _spokenText          = '';
       _comprehensionAnswer = '';
-      _isListening         = false;
-      _isComprehension     = false;
-      _confidence          = 1.0;
     });
   }
 
-  void _tryAgain() { _clearSpeechFields(); _startTime = null; _endTime = null; }
+  void _tryAgain() => _clearSpeechFields();
 
   void _showFeedback(bool correct) {
     setState(() { _lastAnswerCorrect = correct; _showFeedbackIcon = true; });
@@ -184,7 +175,8 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
         pronunciationScores.add(score);
         _showFeedback(score >= 5);
         readingIndex++;
-        if (readingIndex < 6) { _clearSpeechFields(); return; }
+        _clearSpeechFields();
+        if (readingIndex < 6) return;
       } else if (_currentStep == 2 && comprehensionIndex < 6) {
         if (_hasReadComprehensionText) {
           final score = _evaluateComprehension(comprehensionTasks[comprehensionIndex].expectedKeywords);
@@ -192,7 +184,8 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
           _showFeedback(score >= 5);
           comprehensionIndex++;
           _hasReadComprehensionText = false;
-          if (comprehensionIndex < 6) { _clearSpeechFields(); return; }
+          _clearSpeechFields();
+          if (comprehensionIndex < 6) return;
         } else { _hasReadComprehensionText = true; return; }
       } else if (_currentStep == 3 && spellingIndex < 6) {
         final input  = spellingInputs[spellingIndex];
@@ -232,35 +225,29 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
     _saveCheckpoint();
   }
 
-  void _startListening() async {
-    _spokenText = '';
-    _comprehensionAnswer = '';
-    final ok = await _speech.initialize(
-      onStatus: (v) => setState(() => _isListening = v == 'listening'),
-      onError: (_) {},
-    );
-    if (ok) {
-      _speech.listen(onResult: (v) {
-        setState(() {
-          if (_isComprehension) _comprehensionAnswer = v.recognizedWords;
-          else                  _spokenText          = v.recognizedWords;
-          _confidence = v.confidence;
-        });
-      });
-    }
+  void _startListening() {
+    _clearSpeechFields();
+    _voice.start();
   }
 
-  void _stopListening() {
-    _speech.stop();
-    _endTime = DateTime.now();
-    setState(() => _isListening = false);
+  /// Copies what has been heard so far into the answer for the current step,
+  /// so tapping Next while still recording keeps it.
+  void _onVoiceChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (_currentStep == 2) {
+        _comprehensionAnswer = _voice.text;
+      } else {
+        _spokenText = _voice.text;
+      }
+    });
   }
 
   /// Scores pronunciation using Levenshtein similarity (threshold ≥ 0.75).
   /// A word like "elefant" still scores against "elephant" instead of 0.
   int _evaluatePronunciation(String passage) {
-    final spoken  = _normalize(_spokenText).split(' ');
-    final target  = _normalize(passage).split(' ');
+    final spoken  = speechWords(_spokenText);
+    final target  = speechWords(passage);
     final matched = countFuzzyMatches(target, spoken);
     return target.isEmpty ? 0 : ((matched / target.length) * 5).round();
   }
@@ -400,14 +387,16 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
       ),
     ),
     const SizedBox(height: 16),
-    Row(children: [
-      Expanded(child: _micBtn()),
-      const SizedBox(width: 10),
-      Expanded(child: AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, onTap: _tryAgain)),
-    ]),
-    if (_spokenText.isNotEmpty) ...[
+    VoicePanel(
+      recorder: _voice,
+      onStart: _startListening,
+      prompt: 'Tap the mic, then read the passage aloud',
+    ),
+    if (_spokenText.isNotEmpty && !_voice.isActive) ...[
       const SizedBox(height: 12),
-      _spokenDisplay('Spoken: $_spokenText'),
+      _spokenDisplay('You said: $_spokenText'),
+      const SizedBox(height: 12),
+      AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, onTap: _tryAgain),
     ],
   ]);
 
@@ -441,14 +430,16 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
         ),
       ),
       const SizedBox(height: 14),
-      Row(children: [
-        Expanded(child: _micBtn(comprehension: true)),
-        const SizedBox(width: 10),
-        Expanded(child: AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, onTap: _tryAgain)),
-      ]),
-      if (_comprehensionAnswer.isNotEmpty) ...[
+      VoicePanel(
+        recorder: _voice,
+        onStart: _startListening,
+        prompt: 'Tap the mic, then say your answer',
+      ),
+      if (_comprehensionAnswer.isNotEmpty && !_voice.isActive) ...[
         const SizedBox(height: 12),
-        _spokenDisplay('Answer: $_comprehensionAnswer'),
+        _spokenDisplay('You said: $_comprehensionAnswer'),
+        const SizedBox(height: 12),
+        AppOutlineBtn(label: 'Try Again', icon: Icons.refresh_rounded, onTap: _tryAgain),
       ],
     ],
   ]);
@@ -567,33 +558,6 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
       Expanded(child: Text(label, style: AppText.body(13))),
       Text('$score pts', style: AppText.head(13, color: color)),
     ]),
-  );
-
-  // ── Mic button ────────────────────────────────────────────────────────────
-  Widget _micBtn({bool comprehension = false}) => Semantics(
-    label: _isListening
-        ? 'Stop recording'
-        : 'Start speaking — tap to record your answer',
-    button: true,
-    child: ElevatedButton.icon(
-      onPressed: () {
-        if (_isListening) { _stopListening(); }
-        else {
-          if (comprehension) setState(() => _isComprehension = true);
-          _startTime = DateTime.now();
-          _startListening();
-        }
-      },
-      icon: Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded),
-      label: Text(_isListening ? 'Stop' : 'Speak', style: AppText.head(14, color: Colors.white)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _isListening ? AppColors.error : AppColors.purple,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        elevation: 0,
-      ),
-    ),
   );
 
   Widget _spokenDisplay(String text) => Container(

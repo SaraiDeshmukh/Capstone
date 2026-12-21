@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lottie/lottie.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,9 +9,10 @@ import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/widgets/levelup_screen.dart';
+import '../../../core/services/speech/voice_recorder.dart';
+import '../../../core/utils/string_similarity.dart';
+import '../../../core/widgets/voice_panel.dart';
 
-DateTime? _startTime;
-DateTime? _endTime;
 int totalAttempts = 0;
 
 class StorySnippetsPage extends StatefulWidget {
@@ -24,10 +24,10 @@ class StorySnippetsPage extends StatefulWidget {
 
 class _StorySnippetsPageState extends State<StorySnippetsPage>
     with SingleTickerProviderStateMixin {
-  final stt.SpeechToText _speech = stt.SpeechToText();
+  late final VoiceRecorder _voice =
+      VoiceRecorder(onChanged: _refresh, onFinished: _onHeard);
   final FlutterTts _tts = FlutterTts();
 
-  bool _isListening = false;
   String _spokenAnswer = '';
   int score = 0;
   int correctStreak = 0;
@@ -52,10 +52,9 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   };
 
   int _calculateWPM() {
-    if (_startTime == null || _endTime == null || _spokenAnswer.trim().isEmpty) return 0;
-    final durationInMinutes = _endTime!.difference(_startTime!).inSeconds / 60.0;
-    final wordCount = _spokenAnswer.trim().split(RegExp(r'\s+')).length;
-    return durationInMinutes > 0 ? (wordCount / durationInMinutes).round() : 0;
+    final minutes = _voice.spokenFor.inMilliseconds / 60000;
+    if (minutes == 0) return 0;
+    return (speechWords(_spokenAnswer).length / minutes).round();
   }
 
   @override
@@ -68,6 +67,8 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
 
   @override
   void dispose() {
+    _voice.dispose();
+    _tts.stop();
     _iconController.dispose();
     super.dispose();
   }
@@ -84,38 +85,38 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _speak(String text) async {
+    if (_voice.isActive) return; // Don't let the mic hear the story voice.
     await _tts.setLanguage("en-IN");
     await _tts.setPitch(1.0);
     await _tts.speak(text);
   }
 
-  void _startListening() async {
-    _spokenAnswer = '';
-    bool available = await _speech.initialize(
-      onStatus: (status) => setState(() => _isListening = status == 'listening'),
-      onError: (error) => debugPrint('STT Error: $error'),
-    );
-    if (available) {
-      _startTime = DateTime.now();
-      _speech.listen(onResult: (val) => setState(() => _spokenAnswer = val.recognizedWords));
-    }
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
-  void _stopListening() {
-    _speech.stop();
-    setState(() => _isListening = false);
-    _endTime = DateTime.now();
+  void _startListening() async {
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() {
+      _spokenAnswer = '';
+      _hasAnswered = false;
+    });
+    _voice.start();
+  }
+
+  void _onHeard(String transcript) {
+    if (!mounted) return;
+    _spokenAnswer = transcript;
     _evaluate();
   }
 
   void _evaluate() {
-    final originalWords = currentStories[_currentIndex].expectedKeywords.map((k) => k.toLowerCase()).toList();
-    final spokenWords = _spokenAnswer.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), ' ').split(' ');
-
-    int matchCount = 0;
-    for (final word in originalWords) {
-      if (spokenWords.contains(word)) matchCount++;
-    }
+    final spoken = ' ${speechWords(_spokenAnswer).join(' ')} ';
+    final matchCount = currentStories[_currentIndex]
+        .expectedKeywords
+        .where((k) => spoken.contains(' ${speechWords(k).join(' ')} '))
+        .length;
     totalAttempts++;
     setState(() {
       _wasCorrect = matchCount > 0;
@@ -143,6 +144,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _nextStory() {
+    _voice.cancel();
     setState(() {
       _showQuestion = false;
       _spokenAnswer = '';
@@ -224,7 +226,7 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
         Text('How it works', style: AppText.head(17)),
         const SizedBox(height: 14),
         _stepCard(Icons.volume_up_rounded, AppColors.teal,   'Listen',      'Hear the story passage read aloud.'),
-        _stepCard(Icons.question_answer_rounded, AppColors.purple, 'Answer', 'Tap the mic and answer the question.'),
+        _stepCard(Icons.question_answer_rounded, AppColors.purple, 'Answer', 'Tap the mic, wait for the red Recording label, then speak.'),
         _stepCard(Icons.psychology_rounded, AppColors.gold,  'Think deep', 'Use full sentences for better scores!'),
         const SizedBox(height: 24),
         Container(
@@ -362,33 +364,11 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
             ]),
           ),
           const SizedBox(height: 20),
-          // Mic button
-          Column(children: [
-            Text(
-              _isListening ? 'Listening… speak clearly!' : 'Tap to answer aloud',
-              style: AppText.body(14, color: _isListening ? AppColors.purple : AppColors.inkSub),
-            ),
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: _isListening ? _stopListening : _startListening,
-              child: Container(
-                width: 80, height: 80,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: _isListening
-                        ? [AppColors.error, const Color(0xFFFF8A80)]
-                        : [AppColors.purple, AppColors.purpleDark],
-                    begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: AppShadows.glow(_isListening ? AppColors.error : AppColors.purple),
-                ),
-                child: Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 36),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(_isListening ? 'Tap to stop' : 'Tap mic to start', style: AppText.body(12, color: AppColors.inkMuted)),
-          ]),
+          VoicePanel(
+            recorder: _voice,
+            onStart: _startListening,
+            prompt: 'Tap the mic, then say your answer',
+          ),
           if (_spokenAnswer.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(

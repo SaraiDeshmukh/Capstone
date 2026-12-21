@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/local/user_session.dart';
+import '../../../core/services/speech/voice_recorder.dart';
+import '../../../core/utils/string_similarity.dart';
 import '../../../core/widgets/reading_ruler.dart';
+import '../../../core/widgets/voice_panel.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/progresslogger.dart';
 import '../../../core/local/progressmanager.dart';
@@ -21,13 +23,12 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     with SingleTickerProviderStateMixin {
   final FlutterTts _tts = FlutterTts();
   late AnimationController _iconController;
-  final stt.SpeechToText _speech = stt.SpeechToText();
+  late final VoiceRecorder _voice =
+      VoiceRecorder(onChanged: _refresh, onFinished: _onHeard);
 
-  bool _isListening = false;
   String _spokenText = '';
   double _accuracy = 0;
   double _wps = 0.0;
-  DateTime? _startTime;
   bool _submitted = false;
   bool _passed = false;
   bool _showIntro = true;
@@ -49,7 +50,6 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   void initState() {
     super.initState();
     _loadTwisters();
-    _initSpeech();
     _loadSpeed();
     _iconController = AnimationController(
       vsync: this,
@@ -70,6 +70,8 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
 
   @override
   void dispose() {
+    _voice.dispose();
+    _tts.stop();
     _iconController.dispose();
     super.dispose();
   }
@@ -92,11 +94,12 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
     _ttsRate = _ttsRateForLevel(_currentLevel);
   }
 
-  Future<void> _initSpeech() async {
-    await _speech.initialize();
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _speak(String text) async {
+    if (_voice.isActive) return; // Don't let the mic hear the demo voice.
     final pitch = _ttsPitchForLevel(_currentLevel);
     await _tts.setLanguage('en-US');
     await _tts.setSpeechRate(_ttsRate);
@@ -105,76 +108,37 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   }
 
   Future<void> _startChallenge() async {
-    final available = await _speech.initialize();
-    if (!available) return;
-
-    _startTime = DateTime.now();
-    _spokenText = '';
-    _submitted = false;
-
-    _speech.listen(
-      onResult: (result) {
-        setState(() {
-          _spokenText = result.recognizedWords;
-        });
-      },
-      listenFor: const Duration(seconds: 120),
-      pauseFor: const Duration(seconds: 3),
-      partialResults: true,
-      localeId: 'en_US',
-    );
-
-    setState(() => _isListening = true);
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() {
+      _spokenText = '';
+      _submitted = false;
+    });
+    _voice.start();
   }
 
-  void _stopChallenge() {
-    _speech.stop();
+  void _onHeard(String transcript) {
+    if (!mounted) return;
+    _spokenText = transcript;
     _evaluate();
-    setState(() => _isListening = false);
-  }
-
-  // ── Levenshtein distance helper ───────────────────────────────────────────
-  int _levenshtein(String a, String b) {
-    if (a == b) return 0;
-    if (a.isEmpty) return b.length;
-    if (b.isEmpty) return a.length;
-    final List<List<int>> dp = List.generate(
-      a.length + 1,
-      (i) => List.generate(b.length + 1, (j) => i == 0 ? j : (j == 0 ? i : 0)),
-    );
-    for (int i = 1; i <= a.length; i++) {
-      for (int j = 1; j <= b.length; j++) {
-        dp[i][j] = a[i - 1] == b[j - 1]
-            ? dp[i - 1][j - 1]
-            : 1 + [dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]].reduce((x, y) => x < y ? x : y);
-      }
-    }
-    return dp[a.length][b.length];
   }
 
   /// Words are "similar" when they are identical or differ by at most 1 edit.
-  /// This gives credit for minor STT mishearing (e.g. "she" → "the").
+  /// This gives credit for minor STT mishearing (e.g. "seashell" → "seashells").
   bool _isSimilar(String a, String b) {
     if (a == b) return true;
     final maxLen = a.length > b.length ? a.length : b.length;
-    if (maxLen <= 3) return a == b;          // very short words: exact only
-    return _levenshtein(a, b) <= 1;
+    if (maxLen <= 3) return false;           // very short words: exact only
+    return levenshteinDistance(a, b) <= 1;
   }
-
-  List<String> _normalise(String text) => text
-      .toLowerCase()
-      .replaceAll(RegExp(r"[^\w\s']"), '')
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .toList();
 
   void _evaluate() {
     final target = _twisters[_currentIndex].text;
-    final duration = DateTime.now().difference(_startTime ?? DateTime.now());
+    final duration = _voice.spokenFor;
     totalAttempts++;
 
-    final List<String> spokenWords = _normalise(_spokenText);
-    final List<String> targetWords = _normalise(target);
+    final List<String> spokenWords = speechWords(_spokenText);
+    final List<String> targetWords = speechWords(target);
 
     // Set-based fuzzy matching: for every target word, check whether the
     // spoken word list contains a similar word (allows reordering & near-misses).
@@ -211,6 +175,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
   }
 
   void _next() {
+    _voice.cancel();
     setState(() {
       _spokenText = '';
       _accuracy = 0;
@@ -359,7 +324,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
         ),
         const SizedBox(height: 28),
         _stepCard(Icons.volume_up_rounded,        AppColors.teal, 'Hear it first', 'Tap the speaker to hear how it sounds.'),
-        _stepCard(Icons.mic_rounded,               AppColors.pink, 'Say it aloud',  'Tap the mic and read the twister clearly.'),
+        _stepCard(Icons.mic_rounded,               AppColors.pink, 'Say it aloud',  'Tap the mic, wait for the red Recording label, then speak.'),
         _stepCard(Icons.speed_rounded,             AppColors.gold, 'Get 75%+',      'Match at least 75% of words to pass!'),
         const SizedBox(height: 24),
         Container(
@@ -487,27 +452,13 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge>
           ]),
         ),
         const SizedBox(height: 24),
-        // Mic button
-        GestureDetector(
-          onTap: _isListening ? _stopChallenge : _startChallenge,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              gradient: _isListening
-                  ? LinearGradient(colors: [AppColors.error, AppColors.error.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight)
-                  : LinearGradient(colors: [AppColors.pink, AppColors.pink.withOpacity(0.8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: AppShadows.glow(_isListening ? AppColors.error : AppColors.pink),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(_isListening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 22),
-              const SizedBox(width: 8),
-              Text(_isListening ? 'Stop' : 'Start Speaking', style: AppText.head(15, color: Colors.white)),
-            ]),
-          ),
+        VoicePanel(
+          recorder: _voice,
+          onStart: _startChallenge,
+          color: AppColors.pink,
+          prompt: 'Tap the mic, then say the tongue twister',
         ),
-        if (_spokenText.isNotEmpty || _submitted) ...[
+        if (_submitted) ...[
           const SizedBox(height: 18),
           Container(
             width: double.infinity,
