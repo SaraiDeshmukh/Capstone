@@ -32,6 +32,9 @@ class _LearningDashboardState extends State<LearningDashboard>
   DailyGoalState? _goalState;
   bool _showCelebration = false;
 
+  /// Assumed done until loaded, so the card doesn't flash up for others.
+  bool _assessmentDone = true;
+
   late AnimationController _bannerCtrl;
   late Animation<Offset>   _bannerSlide;
 
@@ -72,6 +75,20 @@ class _LearningDashboardState extends State<LearningDashboard>
 
     _updateStreak();
     _refreshGoal();
+    _loadAssessmentDone();
+  }
+
+  Future<void> _loadAssessmentDone() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _assessmentDone =
+        prefs.getBool('assessmentCompleted') ?? false);
+  }
+
+  Future<void> _openAssessment() async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => const UnifiedAssessmentStepper()));
+    await _loadAssessmentDone();
   }
 
   Future<void> _updateStreak() async {
@@ -167,6 +184,11 @@ class _LearningDashboardState extends State<LearningDashboard>
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+                  if (!_assessmentDone) ...[
+                    _buildAssessmentPrompt(),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Streak + XP row
                   _buildStreakAndXpRow(),
@@ -403,6 +425,33 @@ class _LearningDashboardState extends State<LearningDashboard>
   // ════════════════════════════════════════════════════════════════════════════
   // STREAK + XP ROW
   // ════════════════════════════════════════════════════════════════════════════
+
+  Widget _buildAssessmentPrompt() {
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const AppIconBox(Icons.assignment_rounded, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Find your reading level', style: AppText.head(18)),
+              const SizedBox(height: 4),
+              Text(
+                'Take the quick assessment to make sure your activities are just right for you.',
+                style: AppText.body(14, color: AppColors.inkSub),
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        AppPrimaryBtn(
+          label: 'Start',
+          icon: Icons.arrow_forward_rounded,
+          onTap: _openAssessment,
+        ),
+      ]),
+    );
+  }
 
   Widget _buildStreakAndXpRow() {
     final now = DateTime.now();
@@ -684,8 +733,7 @@ class _LearningDashboardState extends State<LearningDashboard>
         bgColor: AppColors.rfGreen,
         fgColor: Colors.white,
         badge: '≈ 8 min',
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const UnifiedAssessmentStepper())),
+        onTap: _openAssessment,
       ),
     ]);
   }

@@ -211,6 +211,9 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
             grammarScores.fold(0, (a, b) => a + b) +
             comprehensionScores.fold(0, (a, b) => a + b)).toInt();
         UserSession.setCefrLevel(_mapCEFRLevel(total));
+        // Hides the "Find your reading level" card on the dashboard.
+        SharedPreferences.getInstance()
+            .then((prefs) => prefs.setBool('assessmentCompleted', true));
         _showLottie = true;
         // Assessment is done — clear checkpoint so a restart starts fresh.
         _clearCheckpoint();
@@ -323,6 +326,26 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper>
                       "You'll go through Reading, Comprehension, Spelling, and Word Jumble — just do your best!",
                       style: AppText.body(14, color: AppColors.inkSub),
                       textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.purpleLight,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.purple, width: 1.2),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.trending_up_rounded, size: 18, color: AppColors.purple),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Questions start simple and get harder one by one — if the first few feel easy, just keep going!',
+                            style: AppText.body(13, color: AppColors.purpleDark),
+                          ),
+                        ),
+                      ]),
                     ),
                   ])),
                 ),
