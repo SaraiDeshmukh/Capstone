@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import '../../../core/theme/ds.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/widgets/levelup_screen.dart';
 
@@ -145,38 +145,25 @@ class _FlashcardExplorerState extends State<FlashcardExplorer>
       });
 
   void _levelUp() {
-    int idx = levelOrder.indexOf(currentLevel);
-    if (idx < levelOrder.length - 1) {
-      final nextLevel = levelOrder[idx + 1];
-      setState(() async {
-        await logActivityProgress(
-          activity: 'Flashcard Explorer',
-          category: 'Vocabulary',
-          correct: correctAnswers,
-          total: totalAttempts,
-          level: currentLevel,
-          wpm: 0,
-        );
-        // Vocabulary = 25 XP max
-        final result = ActivityResult(
-          activityName: 'Flashcard Explorer',
-          category: SkillCategory.Vocabulary,
-          pointsScored: totalAttempts > 0 ? (correctAnswers * 25 ~/ totalAttempts) : 0,
-          totalPoints: 25,
-        );
-        await UserProgressManager().addResult(result);
-        if (UserProgressManager().canLevelUpCEFR()) {
-          final nextCefr = UserSession.getNextCefrLevel();
-          await UserSession.setCefrLevel(nextCefr);
-        }
-        currentLevel = nextLevel; // local difficulty only
-        totalAttempts = 0;
-        correctAnswers = 0;
-        streak = 0;
-        showLevelUp = false;
-        _loadFlashcards();
-      });
-    }
+    final idx = levelOrder.indexOf(currentLevel);
+    // At the top level there is nowhere further to go: keep practising there.
+    final nextLevel = idx < levelOrder.length - 1 ? levelOrder[idx + 1] : currentLevel;
+    recordLevelComplete(
+      activity: 'Flashcard Explorer',
+      category: SkillCategory.Vocabulary,
+      correct: correctAnswers,
+      total: totalAttempts,
+      level: currentLevel,
+      maxXp: 25,
+    );
+    setState(() {
+      currentLevel = nextLevel; // local difficulty only
+      totalAttempts = 0;
+      correctAnswers = 0;
+      streak = 0;
+      showLevelUp = false;
+      _loadFlashcards();
+    });
   }
 
   @override

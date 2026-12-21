@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:lottie/lottie.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/widgets/levelup_screen.dart';
@@ -120,41 +120,26 @@ class _WordJumbleExpandedPageState extends State<WordJumbleExpandedPage>
 
   void upgradeLevel() {
     _timer?.cancel();
-    final levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-    int currentIndex = levels.indexOf(currentLevel);
-
-    if (currentIndex < levels.length - 1) {
-      setState(() async {
-        await logActivityProgress(
-          activity: 'Word Jumble',
-          category: 'Grammar',
-          wpm: 0,
-          correct: score,
-          total: totalAttempts,
-          level: currentLevel,
-        );
-        // Grammar = 15 XP max
-        final result = ActivityResult(
-          activityName: 'Word Jumble',
-          category: SkillCategory.Grammar,
-          pointsScored: totalAttempts > 0 ? (score * 15 ~/ totalAttempts) : 0,
-          totalPoints: 15,
-        );
-        await UserProgressManager().addResult(result);
-
-        if (UserProgressManager().canLevelUpCEFR()) {
-          final nextCefr = UserSession.getNextCefrLevel();
-          await UserSession.setCefrLevel(nextCefr);
-        }
-        currentLevel = levels[currentIndex + 1]; // local difficulty only
-
-        score = 0;
-        streak = 0;
-        totalAttempts = 0;
-        showLevelUp = false;
-        showIntro = true;
-      });
-    }
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    final idx = levels.indexOf(currentLevel);
+    // At the top level there is nowhere further to go: keep practising there.
+    final nextLevel = idx < levels.length - 1 ? levels[idx + 1] : currentLevel;
+    recordLevelComplete(
+      activity: 'Word Jumble',
+      category: SkillCategory.Grammar,
+      correct: score,
+      total: totalAttempts,
+      level: currentLevel,
+      maxXp: 15,
+    );
+    setState(() {
+      currentLevel = nextLevel; // local difficulty only
+      score = 0;
+      streak = 0;
+      totalAttempts = 0;
+      showLevelUp = false;
+      showIntro = true;
+    });
   }
 
   Widget _introScreen() {

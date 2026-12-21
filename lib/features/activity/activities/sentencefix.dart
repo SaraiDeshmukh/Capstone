@@ -3,7 +3,7 @@ import 'package:collection/collection.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
 import 'package:lottie/lottie.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/widgets/levelup_screen.dart';
@@ -144,38 +144,22 @@ class _FixTheSentencePageState extends State<FixTheSentencePage>
 
   void _levelUp() {
     final idx = cefrLevels.indexOf(_currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      final nextLevel = cefrLevels[idx + 1];
-
-      setState(() async {
-        await logActivityProgress(
-          activity: 'Fix the Sentence',
-          category: 'Grammar',
-          wpm: 0,
-          correct: _score,
-          total: totalAttempts,
-          level: _currentLevel,
-        );
-        // Grammar = 15 XP max
-        final result = ActivityResult(
-          activityName: 'Fix the Sentence',
-          category: SkillCategory.Grammar,
-          pointsScored: totalAttempts > 0 ? (_score * 15 ~/ totalAttempts) : 0,
-          totalPoints: 15,
-        );
-        await UserProgressManager().addResult(result);
-
-        if (UserProgressManager().canLevelUpCEFR()) {
-          final nextCefr = UserSession.getNextCefrLevel();
-          await UserSession.setCefrLevel(nextCefr);
-        }
-        _currentLevel = nextLevel; // local difficulty only
-
-        totalAttempts = 0;
-        _showLevelUp = false;
-        _loadQuestionsForLevel(_currentLevel);
-      });
-    }
+    // At the top level there is nowhere further to go: keep practising there.
+    final nextLevel = idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : _currentLevel;
+    recordLevelComplete(
+      activity: 'Fix the Sentence',
+      category: SkillCategory.Grammar,
+      correct: _score,
+      total: totalAttempts,
+      level: _currentLevel,
+      maxXp: 15,
+    );
+    setState(() {
+      _currentLevel = nextLevel; // local difficulty only
+      totalAttempts = 0;
+      _showLevelUp = false;
+      _loadQuestionsForLevel(_currentLevel);
+    });
   }
 
   String _getNextLevel() {

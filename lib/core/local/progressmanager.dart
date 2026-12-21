@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/daily_goal_service.dart';
+import 'user_session.dart';
 
 
 enum SkillCategory {
@@ -64,15 +65,31 @@ Future<void> addResult(ActivityResult result) async {
   await DailyGoalService.incrementActivity();
   notifyListeners();
 }
+  static const _sharedKey = 'activityResults';
+
+  /// Results are kept per learner, so two children sharing a device don't see
+  /// each other's XP.
+  static String get _resultsKey {
+    final uid = UserSession.uid;
+    return uid == null ? _sharedKey : '${_sharedKey}_$uid';
+  }
+
 Future<void> _saveResultsToPrefs() async {
   final prefs = await SharedPreferences.getInstance();
   final encoded = _results.map((r) => jsonEncode(r.toJson())).toList();
-  await prefs.setStringList('activityResults', encoded);
+  await prefs.setStringList(_resultsKey, encoded);
 }
 
 Future<void> loadResultsFromPrefs() async {
   final prefs = await SharedPreferences.getInstance();
-  final encoded = prefs.getStringList('activityResults') ?? [];
+  final key = _resultsKey;
+  // Results saved before keys were per learner go to whoever signs in first.
+  final older = key == _sharedKey ? null : prefs.getStringList(_sharedKey);
+  if (older != null) {
+    if (!prefs.containsKey(key)) await prefs.setStringList(key, older);
+    await prefs.remove(_sharedKey);
+  }
+  final encoded = prefs.getStringList(key) ?? [];
   _results.clear();
   _results.addAll(encoded.map((e) => ActivityResult.fromJson(jsonDecode(e))));
   // Notify listeners so any Provider.watch subscribers (e.g. ProgressReportPage)
@@ -120,7 +137,7 @@ Future<void> loadResultsFromPrefs() async {
   Future<void> resetResults() async {
     _results.clear();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('activityResults');
+    await prefs.remove(_resultsKey);
     notifyListeners();
   }
 }

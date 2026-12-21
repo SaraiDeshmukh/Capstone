@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/local/user_session.dart';
 import '../../../data/model/cefr_data.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/services/speech/voice_recorder.dart';
@@ -160,37 +160,23 @@ class _StorySnippetsPageState extends State<StorySnippetsPage>
   }
 
   void _levelUp() {
-    if (levelIndex < levels.length - 1) {
-      final wpm = _calculateWPM();
-      setState(() async {
-        levelIndex++;
-        await logActivityProgress(
-          activity: 'Story Snippets',
-          category: 'Comprehension',
-          wpm: wpm,
-          correct: score,
-          total: totalAttempts,
-          level: levels[levelIndex],
-        );
-        // Comprehension = 25 XP max
-        final result = ActivityResult(
-          activityName: 'Story Snippets',
-          category: SkillCategory.Comprehension,
-          pointsScored: totalAttempts > 0 ? (score * 25 ~/ totalAttempts) : 0,
-          totalPoints: 25,
-        );
-        await UserProgressManager().addResult(result);
-        if (UserProgressManager().canLevelUpCEFR()) {
-          final nextCefr = UserSession.getNextCefrLevel();
-          await UserSession.setCefrLevel(nextCefr);
-        }
-        score = 0;
-        correctStreak = 0;
-        totalAttempts = 0;
-        _showLevelUp = false;
-        _loadStoriesForLevel();
-      });
-    }
+    recordLevelComplete(
+      activity: 'Story Snippets',
+      category: SkillCategory.Comprehension,
+      correct: score,
+      total: totalAttempts,
+      level: levels[levelIndex],
+      maxXp: 25,
+      wpm: _calculateWPM(),
+    );
+    setState(() {
+      if (levelIndex < levels.length - 1) levelIndex++;
+      score = 0;
+      correctStreak = 0;
+      totalAttempts = 0;
+      _showLevelUp = false;
+      _loadStoriesForLevel();
+    });
   }
 
   Widget _introScreen() {
