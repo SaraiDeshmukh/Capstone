@@ -1,13 +1,11 @@
 # Builds ReadFlow and publishes it to Firebase Hosting (readflow.sarai.quest).
 #
-# Every push to main only checks that the app builds. Nothing is published
-# until someone opens Actions > "Build and publish ReadFlow" > Run workflow:
-#   preview  a temporary link to look at first (works for 7 days)
-#   live     replaces readflow.sarai.quest
+# - A push to main goes live by itself once the build succeeds.
+# - Actions > "Build and publish ReadFlow" > Run workflow can also publish a
+#   temporary preview link that leaves the live site alone.
 #
-# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a
-# Google Cloud service account with the roles "Firebase Hosting Admin" and
-# "API Keys Viewer". Never commit that key.
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT_CAPSTONE_4049C, which
+# "firebase init hosting:github" creates. Never commit that key.
 name: Build and publish ReadFlow
 
 on:
@@ -25,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ github.event_name }}
+  group: publish
   cancel-in-progress: false
 
 jobs:
@@ -49,13 +47,13 @@ jobs:
 
   publish:
     # Kept apart from the build so only this job can see the Firebase key.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       PROJECT: capstone-4049c
-      WHERE: ${{ inputs.where }}
+      WHERE: ${{ inputs.where || 'live' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -68,12 +66,12 @@ jobs:
       - run: npm install --global firebase-tools@16.0.1
       - name: Publish
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAPSTONE_4049C }}
         run: |
           set -euo pipefail
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first: Settings > Secrets and variables > Actions."
-            exit 1
+            echo "::warning::Built, but not published: the FIREBASE_SERVICE_ACCOUNT_CAPSTONE_4049C secret is missing."
+            exit 0
           fi
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
