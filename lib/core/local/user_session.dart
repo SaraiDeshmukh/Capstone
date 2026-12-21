@@ -62,7 +62,11 @@ class UserSession with ChangeNotifier {
         final user = res.data();
         if (user != null) {
           await setUserName(user['userName'] ?? 'Learner');
-          await setCefrLevel(user['cefrLevel'] ?? 'A1');
+          // Loading the saved level is not a level change. Going through
+          // setCefrLevel here wiped XP on every refresh for anyone above A1,
+          // because a new session always starts out as A1.
+          _cefrLevel = (user['cefrLevel'] as String?) ?? 'A1';
+          await prefs.setString('cefrLevel', _cefrLevel);
           _role      = (user['role']      as String?) ?? 'student';
           _classCode = user['classCode']  as String?;
         }
@@ -161,8 +165,8 @@ class UserSession with ChangeNotifier {
       await prefs.remove(key);
     }
 
-    // Clear UserProgressManager results (stored under 'activityResults',
-    // which doesn't match any prefix above — must be reset explicitly).
+    // Clear UserProgressManager results (their key doesn't match any prefix
+    // above — must be reset explicitly).
     await UserProgressManager().resetResults();
 
     // Reset score counters.

@@ -48,8 +48,33 @@ double wordSimilarity(String a, String b) {
   return 1.0 - levenshteinDistance(a, b) / maxLen;
 }
 
-/// Counts how many words in [spoken] are at least [threshold] similar
-/// to the corresponding positional word in [target].
+/// Splits a passage or a transcript into comparable words: lower case, no
+/// punctuation, and with small numbers spelled out, because speech
+/// recognition writes "6" where a child reads "six".
+List<String> speechWords(String text) => text
+    .toLowerCase()
+    .replaceAll(RegExp(r'[-–—/]'), ' ')
+    .replaceAll(RegExp(r"[^a-z0-9\s]"), '')
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => _numberWords[w] ?? w)
+    .toList();
+
+const _numberWords = {
+  '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
+  '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine',
+  '10': 'ten', '11': 'eleven', '12': 'twelve', '13': 'thirteen',
+  '14': 'fourteen', '15': 'fifteen', '16': 'sixteen', '17': 'seventeen',
+  '18': 'eighteen', '19': 'nineteen', '20': 'twenty', '30': 'thirty',
+  '40': 'forty', '50': 'fifty', '60': 'sixty', '70': 'seventy',
+  '80': 'eighty', '90': 'ninety', '100': 'hundred',
+};
+
+/// Counts how many words of [target] were spoken, in order.
+///
+/// Words are aligned rather than compared position by position, so one
+/// skipped, repeated or extra word only costs that word and not everything
+/// read after it.
 ///
 /// Default threshold of 0.75 means a word needs to be ≥75% similar to count
 /// as correct — forgiving of minor pronunciation/transcription errors.
@@ -58,10 +83,18 @@ int countFuzzyMatches(
   List<String> spoken, {
   double threshold = 0.75,
 }) {
-  int matched = 0;
-  final limit = spoken.length < target.length ? spoken.length : target.length;
-  for (int i = 0; i < limit; i++) {
-    if (wordSimilarity(target[i], spoken[i]) >= threshold) matched++;
+  // Longest common subsequence, keeping one row at a time.
+  var previous = List<int>.filled(spoken.length + 1, 0);
+  for (final word in target) {
+    final row = List<int>.filled(spoken.length + 1, 0);
+    for (var j = 1; j <= spoken.length; j++) {
+      final skip = previous[j] > row[j - 1] ? previous[j] : row[j - 1];
+      final take = wordSimilarity(word, spoken[j - 1]) >= threshold
+          ? previous[j - 1] + 1
+          : 0;
+      row[j] = take > skip ? take : skip;
+    }
+    previous = row;
   }
-  return matched;
+  return previous.last;
 }

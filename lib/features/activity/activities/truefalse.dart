@@ -6,7 +6,7 @@ import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/widgets/reading_ruler.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 
 class TrueFalsePage extends StatefulWidget {
@@ -111,35 +111,23 @@ class _TrueFalsePageState extends State<TrueFalsePage>
 
   void _levelUp() {
     final idx = levels.indexOf(level);
-    if (idx < levels.length - 1) {
-      final nextLevel = levels[idx + 1];
-      setState(() async {
-        await logActivityProgress(
-          activity: 'True or False',
-          category: 'Comprehension',
-          wpm: 0,
-          correct: _score,
-          total: totalAttempts,
-          level: level,
-        );
-        // Comprehension = 25 XP max; accuracy preserved
-        final result = ActivityResult(
-          activityName: 'True or False',
-          category: SkillCategory.Comprehension,
-          pointsScored: totalAttempts > 0 ? (_score * 25 ~/ totalAttempts) : 0,
-          totalPoints: 25,
-        );
-        await UserProgressManager().addResult(result);
-        if (UserProgressManager().canLevelUpCEFR()) {
-          final nextCefr = UserSession.getNextCefrLevel();
-          await UserSession.setCefrLevel(nextCefr);
-        }
-        level = nextLevel; // local difficulty only
-        totalAttempts = 0;
-        _loadQuestions();
-        showLevelUpScreen = true;
-      });
-    }
+    // At the top level there is nowhere further to go: keep practising there.
+    final nextLevel = idx < levels.length - 1 ? levels[idx + 1] : level;
+    recordLevelComplete(
+      activity: 'True or False',
+      category: SkillCategory.Comprehension,
+      correct: _score,
+      total: totalAttempts,
+      level: level,
+      maxXp: 25,
+    );
+    setState(() {
+      level = nextLevel; // local difficulty only
+      totalAttempts = 0;
+      _loadQuestions();
+      showLevelUpScreen = false;
+      showIntro = true;
+    });
   }
 
   bool _isAdvancedLevel(String lvl) =>
@@ -537,7 +525,7 @@ class _TrueFalsePageState extends State<TrueFalsePage>
       newLevel: level,
       color: AppColors.teal,
       message: 'Brilliant work! Keep it up!',
-      onContinue: () => setState(() { showLevelUpScreen = false; showIntro = true; }),
+      onContinue: _levelUp,
     );
     return Scaffold(
       backgroundColor: AppColors.pageBg,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../../core/local/user_session.dart';
-import '../../../core/local/progresslogger.dart';
+import '../../../core/local/level_recorder.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/widgets/levelup_screen.dart';
@@ -104,41 +104,26 @@ class _JumbledSpellingPageState extends State<JumbledSpellingPage>
     });
   }
 
-  void _handleLevelUp() async {
+  void _handleLevelUp() {
     final idx = cefrLevels.indexOf(currentLevel);
-    if (idx < cefrLevels.length - 1) {
-      await logActivityProgress(
-        activity: 'Jumbled Spelling',
-        category: 'Spelling',
-        wpm: 0,
-        correct: score,
-        total: totalAttempts,
-        level: currentLevel,
-      );
-      // Spelling = 15 XP max
-      final result = ActivityResult(
-        activityName: 'Jumbled Spelling',
-        category: SkillCategory.Spelling,
-        pointsScored: totalAttempts > 0 ? (score * 15 ~/ totalAttempts) : 0,
-        totalPoints: 15,
-      );
-      await UserProgressManager().addResult(result);
-
-      if (UserProgressManager().canLevelUpCEFR()) {
-        final nextCefr = UserSession.getNextCefrLevel();
-        await UserSession.setCefrLevel(nextCefr);
-      }
-      final newLevel = cefrLevels[idx + 1];
-      setState(() {
-        currentLevel = newLevel;
-        correctInARow = 0;
-        score = 0;
-        totalAttempts = 0;
-        showLevelUp = false;
-      });
-
-      _loadNewQuestionSet();
-    }
+    // At the top level there is nowhere further to go: keep practising there.
+    final nextLevel = idx < cefrLevels.length - 1 ? cefrLevels[idx + 1] : currentLevel;
+    recordLevelComplete(
+      activity: 'Jumbled Spelling',
+      category: SkillCategory.Spelling,
+      correct: score,
+      total: totalAttempts,
+      level: currentLevel,
+      maxXp: 15,
+    );
+    setState(() {
+      currentLevel = nextLevel; // local difficulty only
+      correctInARow = 0;
+      score = 0;
+      totalAttempts = 0;
+      showLevelUp = false;
+    });
+    _loadNewQuestionSet();
   }
 
   Widget _introScreen() {

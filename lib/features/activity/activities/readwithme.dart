@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_sound/flutter_sound.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../../../core/widgets/reading_ruler.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -17,6 +17,8 @@ import '../../../core/local/progressmanager.dart';
 import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/services/ai_coach_service.dart';
 import '../../../core/services/whisper_service.dart';
+import '../../../core/services/speech/voice_recorder.dart';
+import '../../../core/widgets/voice_panel.dart';
 import '../../../core/config/app_secrets.dart';
 import '../../../core/services/daily_goal_service.dart';
 import '../../../core/utils/string_similarity.dart';
@@ -190,10 +192,12 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   // ── Engines ─────────────────────────────────────────────────────────────
   final FlutterTts _tts                = FlutterTts();
   final FlutterSoundRecorder _recorder = FlutterSoundRecorder();
-  final stt.SpeechToText _speech       = stt.SpeechToText();
+  late final VoiceRecorder _voice =
+      VoiceRecorder(onChanged: _refresh, onFinished: _onHeard);
 
   /// True when an OpenAI key is available → use Whisper.
-  /// False → fall back to on-device speech_to_text (tuned).
+  /// False → use the browser's / device's own speech recognition ([_voice]).
+  /// Whisper records to a temporary file, which browsers don't have.
   late final bool _useWhisper;
 
   bool    _recorderReady = false;
@@ -236,7 +240,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   @override
   void initState() {
     super.initState();
-    _useWhisper = AppSecrets.openAiApiKey.isNotEmpty;
+    _useWhisper = !kIsWeb && AppSecrets.openAiApiKey.isNotEmpty;
     _loadSentences();
     _initTtsHandlers();
     _loadSpeed();
@@ -284,7 +288,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
     _cardFadeCtrl.dispose();
     _tts.stop();
     if (_recorderReady) _recorder.closeRecorder();
-    _speech.cancel();
+    _voice.dispose();
     super.dispose();
   }
 
@@ -304,18 +308,40 @@ class _ReadWithMePageState extends State<ReadWithMePage>
 
   // ── TTS / Speech ─────────────────────────────────────────────────────────
   void _speakSentence() async {
+    if (_isListening || _voice.isActive) return; // Don't let the mic hear it.
     setState(() => _ttsHighlightWord = '');
     await _tts.setSpeechRate(_ttsRate);
     await _tts.setPitch(1.0);
     if (_sentences.isNotEmpty) await _tts.speak(_sentences[_index].passage);
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   void _startListening() async {
+    // Otherwise the mic picks up the demo voice as if the learner said it.
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() {
+      _spokenText       = '';
+      _feedback         = '';
+      _aiCoachFeedback  = '';
+      _ttsHighlightWord = '';
+    });
     if (_useWhisper) {
       await _startWhisper();
     } else {
-      await _startStt();
+      _voice.start();
     }
+  }
+
+  void _onHeard(String transcript) {
+    if (!mounted) return;
+    _spokenText = transcript;
+    _endTime    = DateTime.now();
+    _startTime  = _endTime!.subtract(_voice.spokenFor);
+    _evaluate();
   }
 
   // ── Whisper path ─────────────────────────────────────────────────────────
@@ -341,55 +367,11 @@ class _ReadWithMePageState extends State<ReadWithMePage>
     if (mounted) setState(() { _isListening = true; _spokenText = ''; _aiCoachFeedback = ''; });
   }
 
-  // ── STT path (on-device, tuned) ───────────────────────────────────────────
-  Future<void> _startStt() async {
-    final ok = await _speech.initialize(
-      onStatus: (s) {
-        if (s == 'notListening' || s == 'done') {
-          if (mounted && _isListening) {
-            // Engine stopped on its own — treat as user tapping stop.
-            _endTime = DateTime.now();
-            setState(() => _isListening = false);
-            _evaluate();
-          }
-        }
-      },
-      onError: (e) => debugPrint('STT error: ${e.errorMsg}'),
-    );
-    if (!ok) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Microphone unavailable. Please allow microphone access in Settings.'),
-            duration: Duration(seconds: 4),
-          ),
-        );
-      }
-      return;
-    }
-    if (!mounted) return;
-
-    _startTime = DateTime.now();
-    _speech.listen(
-      onResult:      (v) => setState(() => _spokenText = v.recognizedWords),
-      listenFor:     const Duration(seconds: 120),
-      // Generous pause — children read slowly and pause between words.
-      pauseFor:      const Duration(seconds: 5),
-      localeId:      'en_IN',
-      // Dictation mode keeps listening through natural sentence pauses instead
-      // of stopping when it thinks a "command" is complete (the default).
-      listenMode:    stt.ListenMode.dictation,
-      partialResults: true,
-      cancelOnError: false,  // a single recognition hiccup won't end the session
-    );
-    setState(() { _isListening = true; _spokenText = ''; _aiCoachFeedback = ''; });
-  }
-
   /// Stops whichever engine is active, transcribes if Whisper, then evaluates.
   /// Returns a Future so [_nextSentence] can await it when user taps Next
   /// while still recording.
   Future<void> _stopListeningAndTranscribe() async {
+    if (_voice.isActive) return _voice.stop();
     if (!_isListening) return;
 
     if (_useWhisper) {
@@ -422,20 +404,14 @@ class _ReadWithMePageState extends State<ReadWithMePage>
         setState(() { _spokenText = transcribed; _transcribing = false; });
         _evaluate();
       }
-    } else {
-      // STT path — result is already in _spokenText via partialResults.
-      _speech.stop();
-      _endTime = DateTime.now();
-      setState(() => _isListening = false);
-      _evaluate();
     }
   }
 
   // ── Evaluation ───────────────────────────────────────────────────────────
   void _evaluate() {
     if (_sentences.isEmpty) return;
-    final target  = _clean(_sentences[_index].passage).split(' ');
-    final spoken  = _clean(_spokenText).split(' ');
+    final target  = speechWords(_sentences[_index].passage);
+    final spoken  = speechWords(_spokenText);
     final matched = _countMatches(target, spoken);
     final total   = max(target.length, spoken.length);
     final isPerfect = (matched / total) >= 0.95;
@@ -452,9 +428,6 @@ class _ReadWithMePageState extends State<ReadWithMePage>
     if (_correctInARow >= 10) _levelUp();
   }
 
-  String _clean(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
-
   /// Counts matched words using Levenshtein similarity (threshold ≥ 0.75).
   /// "elefant" vs "elephant" → similarity ≈ 0.78 → counted as correct.
   int _countMatches(List<String> target, List<String> spoken) =>
@@ -462,7 +435,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
 
   // ── Navigation ───────────────────────────────────────────────────────────
   void _nextSentence() async {
-    if (_isListening) {
+    if (_isListening || _voice.isActive) {
       await _stopListeningAndTranscribe();
       await Future.delayed(const Duration(milliseconds: 1200));
     }
@@ -542,8 +515,8 @@ class _ReadWithMePageState extends State<ReadWithMePage>
   Future<void> _fetchAiCoach() async {
     if (_sentences.isEmpty) return;
     final passage = _sentences[_index].passage;
-    final target  = _clean(passage).split(' ');
-    final spoken  = _clean(_spokenText).split(' ');
+    final target  = speechWords(passage);
+    final spoken  = speechWords(_spokenText);
     final matched = _countMatches(target, spoken);
 
     setState(() { _aiLoading = true; _aiCoachFeedback = ''; });
@@ -709,7 +682,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
         const SizedBox(height: 14),
         _stepCard(Icons.volume_up_rounded, AppColors.teal,   'Listen first',   'Tap the speaker to hear the sentence read aloud.'),
         _stepCard(Icons.menu_book_rounded,  AppColors.pink,   'Read carefully', 'Look at the sentence and take your time with each word.'),
-        _stepCard(Icons.mic_rounded,        AppColors.purple, 'Say it aloud',   'Tap the big mic button and read the sentence out loud.'),
+        _stepCard(Icons.mic_rounded,        AppColors.purple, 'Say it aloud',   'Tap the mic, wait for the red Recording label, then read.'),
 
         const SizedBox(height: 24),
 
@@ -785,7 +758,14 @@ class _ReadWithMePageState extends State<ReadWithMePage>
         const SizedBox(height: 18),
         FadeTransition(opacity: _cardFadeAnim, child: _sentenceCard()),
         const SizedBox(height: 26),
-        _micSection(),
+        if (_useWhisper)
+          _micSection()
+        else
+          VoicePanel(
+            recorder: _voice,
+            onStart: _startListening,
+            prompt: 'Tap the mic, then read the sentence aloud',
+          ),
         const SizedBox(height: 22),
         if (_spokenText.isNotEmpty || _isListening || _transcribing) ...[
           _spokenSection(),
@@ -970,8 +950,8 @@ class _ReadWithMePageState extends State<ReadWithMePage>
 
   // ── Spoken text section ──────────────────────────────────────────────────
   Widget _spokenSection() {
-    final target  = _sentences.isEmpty ? <String>[] : _clean(_sentences[_index].passage).split(' ');
-    final spoken  = _clean(_spokenText).split(' ');
+    final target  = _sentences.isEmpty ? <String>[] : speechWords(_sentences[_index].passage);
+    final spoken  = speechWords(_spokenText);
     final matched = _countMatches(target, spoken);
 
     return Container(
@@ -1153,7 +1133,7 @@ class _ReadWithMePageState extends State<ReadWithMePage>
 
   // ── Action buttons ────────────────────────────────────────────────────────
   Widget _actionButtons() {
-    final showRetry = !_isListening && _spokenText.isNotEmpty && !_wasCorrect;
+    final showRetry = !_isListening && !_voice.isActive && _spokenText.isNotEmpty && !_wasCorrect;
     return Row(children: [
       if (showRetry) ...[
         Expanded(

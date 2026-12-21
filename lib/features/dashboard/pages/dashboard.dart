@@ -1,5 +1,3 @@
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 import 'package:first_app/core/local/user_session.dart';
 import 'package:first_app/core/local/progressmanager.dart';
 import 'package:first_app/core/theme/ds.dart';
@@ -11,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/services/daily_goal_service.dart';
 import '../../../core/services/class_code_service.dart';
+import '../../../core/utils/links.dart';
 import '../../activity/pages/activitiespage.dart';
 import '../../educator/pages/educator_dashboard.dart';
 import '../../progress/pages/progress_report.dart';
@@ -32,6 +31,9 @@ class _LearningDashboardState extends State<LearningDashboard>
   bool _streakAlive  = true;
   DailyGoalState? _goalState;
   bool _showCelebration = false;
+
+  /// Assumed done until loaded, so the card doesn't flash up for others.
+  bool _assessmentDone = true;
 
   late AnimationController _bannerCtrl;
   late Animation<Offset>   _bannerSlide;
@@ -73,6 +75,20 @@ class _LearningDashboardState extends State<LearningDashboard>
 
     _updateStreak();
     _refreshGoal();
+    _loadAssessmentDone();
+  }
+
+  Future<void> _loadAssessmentDone() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _assessmentDone =
+        prefs.getBool('assessmentCompleted') ?? false);
+  }
+
+  Future<void> _openAssessment() async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => const UnifiedAssessmentStepper()));
+    await _loadAssessmentDone();
   }
 
   Future<void> _updateStreak() async {
@@ -168,6 +184,11 @@ class _LearningDashboardState extends State<LearningDashboard>
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+                  if (!_assessmentDone) ...[
+                    _buildAssessmentPrompt(),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Streak + XP row
                   _buildStreakAndXpRow(),
@@ -404,6 +425,33 @@ class _LearningDashboardState extends State<LearningDashboard>
   // ════════════════════════════════════════════════════════════════════════════
   // STREAK + XP ROW
   // ════════════════════════════════════════════════════════════════════════════
+
+  Widget _buildAssessmentPrompt() {
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const AppIconBox(Icons.assignment_rounded, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Find your reading level', style: AppText.head(18)),
+              const SizedBox(height: 4),
+              Text(
+                'Take the quick assessment to make sure your activities are just right for you.',
+                style: AppText.body(14, color: AppColors.inkSub),
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        AppPrimaryBtn(
+          label: 'Start',
+          icon: Icons.arrow_forward_rounded,
+          onTap: _openAssessment,
+        ),
+      ]),
+    );
+  }
 
   Widget _buildStreakAndXpRow() {
     final now = DateTime.now();
@@ -685,8 +733,7 @@ class _LearningDashboardState extends State<LearningDashboard>
         bgColor: AppColors.rfGreen,
         fgColor: Colors.white,
         badge: '≈ 8 min',
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const UnifiedAssessmentStepper())),
+        onTap: _openAssessment,
       ),
     ]);
   }
@@ -777,8 +824,7 @@ class _LearningDashboardState extends State<LearningDashboard>
 
   Widget _buildHowItWorksBtn() {
     return GestureDetector(
-      onTap: () => html.window.open(
-          'https://saraideshmukh7.github.io/readflowsaraiquest/', '_blank'),
+      onTap: () => openLink(howItWorksUrl),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),

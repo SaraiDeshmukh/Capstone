@@ -5,6 +5,7 @@ import 'package:first_app/core/local/progressmanager.dart';
 import 'package:first_app/core/local/dyslexia_settings.dart';
 import 'package:first_app/core/theme/ds.dart';
 import 'package:first_app/features/auth/provider/auth_provider.dart';
+import 'package:first_app/core/utils/links.dart';
 import 'package:first_app/firebase_options.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -609,6 +610,14 @@ class _WelcomePageState extends State<WelcomePage>
           label: 'Try a reading game',
           icon: Icons.sports_esports_rounded,
           onTap: () => Navigator.pushNamed(context, '/signin'),
+        ),
+        const SizedBox(height: 12),
+
+        // Opens the project page in a new tab
+        AppOutlineBtn(
+          label: 'How it works',
+          icon: Icons.lightbulb_outline_rounded,
+          onTap: () => openLink(howItWorksUrl),
         ),
       ]),
     );

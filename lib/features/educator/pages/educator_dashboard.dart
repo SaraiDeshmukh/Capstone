@@ -5,12 +5,16 @@ import 'package:flutter/services.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/services/class_code_service.dart';
 import '../../../core/theme/ds.dart';
+import '../../activity/pages/activitiespage.dart';
 import '../../progress/pages/progress_report.dart';
+import '../../settings/pages/settings_page.dart';
+import '../widgets/educator_guide.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EducatorDashboard
 //
-// Shows the teacher their class code and a live list of enrolled students.
+// Shows the teacher their class code with ways to share it, setup steps, a
+// class overview, a live list of enrolled students, teaching tools and help.
 // Tapping a student opens a bottom sheet with their recent activity history.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -21,8 +25,21 @@ class EducatorDashboard extends StatefulWidget {
   State<EducatorDashboard> createState() => _EducatorDashboardState();
 }
 
+typedef _StudentDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
+
+enum _SortBy {
+  name('Name'),
+  level('Level'),
+  lastSeen('Last active');
+
+  const _SortBy(this.label);
+  final String label;
+}
+
 class _EducatorDashboardState extends State<EducatorDashboard> {
   String? _classCode;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _students;
+  _SortBy _sortBy = _SortBy.name;
   bool    _loading = true;
   String? _error;
 
@@ -47,7 +64,11 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
       if (mounted) {
         UserSession.setRoleLocal('teacher');
         UserSession.setClassCodeLocal(code);
-        setState(() { _classCode = code; _loading = false; });
+        setState(() {
+          _classCode = code;
+          _students  = ClassCodeService.watchStudents(code!);
+          _loading   = false;
+        });
       }
     } catch (e) {
       if (mounted) setState(() { _loading = false; _error = e.toString(); });
@@ -56,16 +77,18 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
 
   // ── UI helpers ──────────────────────────────────────────────────────────────
 
-  void _copyCode() {
-    if (_classCode == null) return;
-    Clipboard.setData(ClipboardData(text: _classCode!));
+  void _copy(String text, String confirmation) {
+    Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Class code copied to clipboard!'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(confirmation),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
+
+  void _open(Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   void _showStudentDetail(
       BuildContext ctx, String uid, String name, String level) {
@@ -87,7 +110,10 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: AppBarWidget(title: 'Educator Dashboard'),
+      appBar: AppBarWidget(
+        title: 'Educator Dashboard',
+        showBack: Navigator.canPop(context),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -157,8 +183,11 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
                   ),
                 ),
               ),
-              GestureDetector(
-                onTap: _copyCode,
+              Semantics(
+                button: true,
+                label: 'Copy class code',
+                child: GestureDetector(
+                onTap: () => _copy(code, 'Class code copied.'),
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -167,28 +196,24 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
                   ),
                   child: const Icon(Icons.copy_rounded, color: Colors.white, size: 22),
                 ),
+                ),
               ),
             ]),
             const SizedBox(height: 14),
             Text(
               'Share this code with your students so they can join your class.',
-              style: AppText.body(13, color: Colors.white70, height: 1.45),
+              style: AppText.body(14, color: Colors.white, height: 1.45),
             ),
+            const SizedBox(height: 16),
+            InviteButtons(code: code, onCopy: _copy),
           ]),
         ),
 
         const SizedBox(height: 28),
-        Text('Your Students', style: AppText.head(17)),
-        const SizedBox(height: 4),
-        Text(
-          'Students appear here after they join with your code.',
-          style: AppText.body(13, color: AppColors.inkSub),
-        ),
-        const SizedBox(height: 16),
 
         // ── Live student list ──────────────────────────────────────────────────
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: ClassCodeService.watchStudents(code),
+          stream: _students,
           builder: (ctx, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
               return const Padding(
@@ -201,50 +226,88 @@ class _EducatorDashboardState extends State<EducatorDashboard> {
             }
 
             final docs = snap.data?.docs ?? [];
-            if (docs.isEmpty) return _emptyStudents();
-
-            return Column(
-              children: docs.map((doc) {
-                final data     = doc.data();
-                final name     = (data['userName'] as String?) ?? 'Unknown';
-                final level    = (data['cefrLevel'] as String?) ?? 'A1';
-                final lastSeen = data['lastSeen'] as Timestamp?;
-                return _StudentCard(
-                  uid:      doc.id,
-                  name:     name,
-                  level:    level,
-                  lastSeen: lastSeen,
-                  onTap: () => _showStudentDetail(context, doc.id, name, level),
-                );
-              }).toList(),
-            );
+            return docs.isEmpty ? const GettingStartedCard() : _classList(docs);
           },
         ),
+
+        const SizedBox(height: 28),
+        Text('Teaching tools', style: AppText.head(17)),
+        const SizedBox(height: 12),
+        TeachingTools(
+          onActivities: () => _open(const ActivitiesPage()),
+          onSettings:   () => _open(const SettingsPage()),
+        ),
+
+        const SizedBox(height: 28),
+        Text('Help', style: AppText.head(17)),
+        const SizedBox(height: 12),
+        const EducatorHelp(),
 
         const SizedBox(height: 32),
       ]),
     );
   }
 
-  Widget _emptyStudents() => Container(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: Colors.grey.withOpacity(0.15)),
+  // ── Student list ────────────────────────────────────────────────────────────
+
+  static String _nameOf(_StudentDoc doc) =>
+      (doc.data()['userName'] as String?) ?? 'Unknown';
+  static String _levelOf(_StudentDoc doc) =>
+      (doc.data()['cefrLevel'] as String?) ?? 'A1';
+  static Timestamp? _lastSeenOf(_StudentDoc doc) =>
+      doc.data()['lastSeen'] as Timestamp?;
+
+  Widget _classList(List<_StudentDoc> docs) {
+    int byName(_StudentDoc a, _StudentDoc b) =>
+        _nameOf(a).toLowerCase().compareTo(_nameOf(b).toLowerCase());
+    final sorted = [...docs]..sort((a, b) {
+        final order = switch (_sortBy) {
+          _SortBy.name  => 0,
+          _SortBy.level => _levelOf(a).compareTo(_levelOf(b)),
+          // Most recent first; never-seen students last.
+          _SortBy.lastSeen => (_lastSeenOf(b)?.millisecondsSinceEpoch ?? 0)
+              .compareTo(_lastSeenOf(a)?.millisecondsSinceEpoch ?? 0),
+        };
+        return order != 0 ? order : byName(a, b);
+      });
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClassOverview(
+        levels:   docs.map(_levelOf).toList(),
+        lastSeen: docs.map((d) => _lastSeenOf(d)?.toDate()).toList(),
+        now:      DateTime.now(),
+      ),
+      const SizedBox(height: 28),
+      Row(children: [
+        Expanded(child: Text('Your students', style: AppText.head(17))),
+        DropdownButton<_SortBy>(
+          value: _sortBy,
+          underline: const SizedBox.shrink(),
+          dropdownColor: AppColors.surface,
+          style: AppText.body(14),
+          items: [
+            for (final s in _SortBy.values)
+              DropdownMenuItem(value: s, child: Text('Sort: ${s.label}')),
+          ],
+          onChanged: (s) => setState(() => _sortBy = s ?? _sortBy),
         ),
-        child: Column(children: [
-          Icon(Icons.people_outline_rounded, size: 52, color: AppColors.inkMuted.withOpacity(0.5)),
-          const SizedBox(height: 14),
-          Text('No students yet', style: AppText.head(15, color: AppColors.inkSub)),
-          const SizedBox(height: 6),
-          Text(
-            'Once students enter your code, they\'ll appear here.',
-            style: AppText.body(13, color: AppColors.inkMuted),
-            textAlign: TextAlign.center,
-          ),
-        ]),
-      );
+      ]),
+      Text(
+        'Tap a student to see their progress and full report.',
+        style: AppText.body(13, color: AppColors.inkSub),
+      ),
+      const SizedBox(height: 14),
+      for (final doc in sorted)
+        _StudentCard(
+          uid:      doc.id,
+          name:     _nameOf(doc),
+          level:    _levelOf(doc),
+          lastSeen: _lastSeenOf(doc),
+          onTap: () => _showStudentDetail(
+              context, doc.id, _nameOf(doc), _levelOf(doc)),
+        ),
+    ]);
+  }
 
   Widget _listError(String msg) => Container(
         padding: const EdgeInsets.all(20),
