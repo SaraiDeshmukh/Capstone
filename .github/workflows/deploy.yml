@@ -1,0 +1,87 @@
+# Builds ReadFlow and publishes it to Firebase Hosting (readflow.sarai.quest).
+#
+# Every push to main only checks that the app builds. Nothing is published
+# until someone opens Actions > "Build and publish ReadFlow" > Run workflow:
+#   preview  a temporary link to look at first (works for 7 days)
+#   live     replaces readflow.sarai.quest
+#
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a
+# Google Cloud service account with the roles "Firebase Hosting Admin" and
+# "API Keys Viewer". Never commit that key.
+name: Build and publish ReadFlow
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      where:
+        description: Where to publish
+        type: choice
+        options: [preview, live]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: build/web
+          retention-days: 7
+
+  publish:
+    # Kept apart from the build so only this job can see the Firebase key.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: capstone-4049c
+      WHERE: ${{ inputs.where }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: build/web
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install --global firebase-tools@16.0.1
+      - name: Publish
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first: Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          if [ "$WHERE" = live ]; then
+            firebase deploy --only hosting --project "$PROJECT" --non-interactive
+            echo "Published to https://readflow.sarai.quest" >> "$GITHUB_STEP_SUMMARY"
+          else
+            firebase hosting:channel:deploy preview --expires 7d --project "$PROJECT" --non-interactive | tee deploy.log
+            url=$(grep -oE 'https://[a-z0-9-]+\.web\.app' deploy.log | tail -1 || true)
+            echo "Preview: ${url:-see the Publish step log}" >> "$GITHUB_STEP_SUMMARY"
+          fi
