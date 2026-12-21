@@ -1,5 +1,3 @@
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 import 'package:first_app/core/local/user_session.dart';
 import 'package:first_app/core/local/progressmanager.dart';
 import 'package:first_app/core/theme/ds.dart';
@@ -11,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/services/daily_goal_service.dart';
 import '../../../core/services/class_code_service.dart';
+import '../../../core/utils/links.dart';
 import '../../activity/pages/activitiespage.dart';
 import '../../educator/pages/educator_dashboard.dart';
 import '../../progress/pages/progress_report.dart';
@@ -777,8 +776,7 @@ class _LearningDashboardState extends State<LearningDashboard>
 
   Widget _buildHowItWorksBtn() {
     return GestureDetector(
-      onTap: () => html.window.open(
-          'https://saraideshmukh7.github.io/readflowsaraiquest/', '_blank'),
+      onTap: () => openLink(howItWorksUrl),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
