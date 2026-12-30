@@ -11,7 +11,7 @@
   <!-- Without this a phone lays the loading page out as wide as a computer. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="ReadFlow is a free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, get gentle feedback and grow step by step, word by word.">
+  <meta name="description" content="Free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, play 15 word games and grow level by level from A1 to C2.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,25 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png?v=2"/>
 
-  <title>ReadFlow</title>
+  <title>ReadFlow: free reading app for kids</title>
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://readflow.sarai.quest/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ReadFlow">
+  <meta property="og:title" content="ReadFlow: free reading app for kids">
+  <meta property="og:description" content="Free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, play 15 word games and grow level by level from A1 to C2.">
+  <meta property="og:url" content="https://readflow.sarai.quest/">
+  <meta property="og:image" content="https://readflow.sarai.quest/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Flo, the ReadFlow reading buddy, waving above crayon hills">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "ReadFlow", "url": "https://readflow.sarai.quest/", "description": "Free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, play 15 word games and grow level by level from A1 to C2.", "applicationCategory": "EducationalApplication", "operatingSystem": "Any (web browser)", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "audience": {"@type": "PeopleAudience", "suggestedMinAge": 5, "suggestedMaxAge": 10}, "image": "https://readflow.sarai.quest/og-image.jpg"}</script>
+
+  <!-- Starts the big downloads sooner. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" href="main.dart.js" as="script">
   <meta name="theme-color" content="#F5EFDD">
   <link rel="manifest" href="manifest.json">
 
@@ -46,8 +64,16 @@
     #slow.show { visibility: visible; }
     @media (prefers-reduced-motion: reduce) { #wait { animation: none; } }
   </style>
+  <noscript><style>#loading { display: none; }</style></noscript>
 </head>
 <body>
+  <noscript>
+    <main style="max-width:640px;margin:40px auto;padding:0 20px;font:18px/1.6 system-ui,sans-serif;color:#322C21;position:relative;z-index:20;background:#F5EFDD">
+      <h1>ReadFlow: a free reading app for children</h1>
+      <p>Free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, play 15 word games and grow level by level from A1 to C2.</p>
+      <p>The app needs JavaScript. Please turn it on, or <a href="/about">read about ReadFlow</a>.</p>
+    </main>
+  </noscript>
   <div id="loading" role="status" aria-label="ReadFlow is loading. Hi, I’m Flo, your reading buddy.">
     <div id="wait"></div>
     <div id="slow">This is taking a while. Check your internet connection, or reload the page.</div>
