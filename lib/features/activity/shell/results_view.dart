@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/local/badges.dart';
 import '../../../core/local/level_recorder.dart';
-import '../../../core/local/progressmanager.dart';
-import '../../../core/local/user_session.dart';
 import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
-import '../../../core/theme/levels.dart';
 import '../../../core/widgets/flo.dart';
 import '../../../core/widgets/picture.dart';
 import '../activity_info.dart';
@@ -36,22 +33,17 @@ class ResultsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final result = outcome;
     if (result == null) {
-      return PageScroll(
-        children: [
-          FloSays(
-            eyes: FloEyes.open,
-            child: Text(
-              'You skipped them all, so there are no stars this time. Shall we try another game?',
-              textAlign: TextAlign.center,
-              style: AppText.body(19, w: FontWeight.w700),
-            ),
+      return _page(context, [
+        FloSays(
+          eyes: FloEyes.open,
+          child: Text(
+            'You skipped them all, so there are no stars this time. Shall we try another game?',
+            textAlign: TextAlign.center,
+            style: AppText.body(19, w: FontWeight.w700),
           ),
-          const SizedBox(height: 20),
-          ..._buttons(context),
-        ],
-      );
+        ),
+      ]);
     }
-    final need = passScore(round.counted);
     final stars =
         result.passed
             ? 3
@@ -64,50 +56,72 @@ class ResultsView extends StatelessWidget {
       2 => 'Great effort!',
       _ => 'Good try!',
     };
-    return PageScroll(
-      children: [
-        AppCard(
-          color: info.color,
-          child: Column(
-            children: [
-              StarRow(
-                stars: stars,
-                color:
-                    info.color == AppColors.sun
-                        ? AppColors.orange
-                        : AppColors.sun,
-              ),
-              const SizedBox(height: 8),
-              Text(title, style: AppText.head(32), textAlign: TextAlign.center),
-              const SizedBox(height: 6),
-              Text(
-                'You got ${round.right} out of ${round.counted} right.',
-                textAlign: TextAlign.center,
-                style: AppText.body(20, w: FontWeight.w700),
-              ),
-              const SizedBox(height: 14),
-              AppTag('+${result.xp} XP', color: AppColors.surface, size: 20),
-            ],
-          ),
+    return _page(context, [
+      AppCard(
+        color: info.color,
+        child: Column(
+          children: [
+            StarRow(
+              stars: stars,
+              color:
+                  info.color == AppColors.sun
+                      ? AppColors.orange
+                      : AppColors.sun,
+            ),
+            const SizedBox(height: 8),
+            Text(title, style: AppText.head(32), textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            Text(
+              'You got ${round.right} out of ${round.counted} right.',
+              textAlign: TextAlign.center,
+              style: AppText.body(20, w: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            AppTag('+${result.xp} XP', color: AppColors.surface, size: 20),
+          ],
         ),
+      ),
+      const SizedBox(height: 14),
+      for (final badge in result.badges) ...[
+        _NewBadge(badge),
         const SizedBox(height: 14),
-        for (final badge in result.badges) ...[
-          _NewBadge(badge),
-          const SizedBox(height: 14),
-        ],
-        _NextLevelNote(
-          info: info,
-          passed: result.passed,
-          need: need,
-          of: round.counted,
-        ),
-        if (round.missed.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _LookAgain(round.missed),
-        ],
-        const SizedBox(height: 20),
-        ..._buttons(context),
       ],
+      if (round.missed.isNotEmpty) _LookAgain(round.missed),
+    ]);
+  }
+
+  /// The buttons stay at the bottom of the screen, and only what is above them
+  /// scrolls. A phone on its side is too short for that, so there they follow
+  /// the rest.
+  Widget _page(BuildContext context, List<Widget> children) {
+    if (MediaQuery.sizeOf(context).height < 500) {
+      return PageScroll(
+        children: [
+          ...children,
+          const SizedBox(height: 20),
+          ..._buttons(context),
+        ],
+      );
+    }
+    return DotGridBackground(
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(child: PageScroll(bottomSpace: 8, children: children)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: PageWidth(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _buttons(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -173,67 +187,6 @@ class _NewBadge extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// Says how this round helps towards the next level.
-class _NextLevelNote extends StatelessWidget {
-  const _NextLevelNote({
-    required this.info,
-    required this.passed,
-    required this.need,
-    required this.of,
-  });
-  final ActivityInfo info;
-  final bool passed;
-  final int need;
-  final int of;
-
-  @override
-  Widget build(BuildContext context) {
-    final next = UserSession.getNextCefrLevel();
-    final top = next == UserSession.cefrLevel;
-    final progress = UserProgressManager();
-    final ready =
-        SkillCategory.values.where(progress.isCategoryLeveledUp).length;
-    final text =
-        !passed
-            ? 'Get $need out of $of right to win three stars. You can do it!'
-            : top
-            ? 'You are on the highest level. Wow!'
-            : ready == 0
-            ? 'Keep going to reach ${levelName(next)}!'
-            : 'You have $ready of 5 skills ready for ${levelName(next)}.';
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: AppText.body(18, w: FontWeight.w700)),
-          if (!top) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final skill in SkillCategory.values)
-                  AppTag(
-                    skill.savedName,
-                    icon:
-                        progress.isCategoryLeveledUp(skill)
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                    color:
-                        progress.isCategoryLeveledUp(skill)
-                            ? skillColor(skill)
-                            : AppColors.surface,
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 /// The right answers of the questions that were missed, to read once more.
