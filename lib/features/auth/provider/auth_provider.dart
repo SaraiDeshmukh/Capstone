@@ -1,106 +1,290 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:first_app/core/local/user_session.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/services/class_code_service.dart';
+
+/// How "Continue with Google" ended.
+class GoogleResult {
+  const GoogleResult({this.problem, this.signedIn = false, this.isNew = false});
+
+  /// What went wrong, in words for the person signing in. Null when nothing
+  /// did, or when they closed the Google window themselves.
+  final String? problem;
+  final bool signedIn;
+
+  /// True the first time someone uses ReadFlow with this Google account.
+  final bool isNew;
+}
+
+/// Signing up, signing in, and getting back in.
+///
+/// Every method returns null when it worked, or a sentence that says what to
+/// do about the problem.
 class FirebaseAuthProvider with ChangeNotifier {
   bool _loading = false;
   bool get loading => _loading;
 
-  Future<bool> login(String phone, String password) async {
-    try {
-      _loading = true;
-      notifyListeners();
-      var res = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: '$phone@readflow.com',
-        password: password,
-      );
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  static DocumentReference<Map<String, dynamic>> _profile(String uid) =>
+      FirebaseFirestore.instance.collection('users').doc(uid);
 
-      return res.user != null;
-    } catch (e) {
-      return false;
+  /// Phone accounts are stored under a made-up address, because Firebase
+  /// passwords need one. No email can be sent to it.
+  static const _phoneDomain = '@readflow.com';
+  static bool isPhoneAccount(String? email) =>
+      email != null && email.endsWith(_phoneDomain);
+
+  /// The Firebase address for what someone typed: their email, or the made-up
+  /// one for their phone number. Null if it is neither.
+  static String? accountFor(String typed) {
+    final text = typed.trim().toLowerCase();
+    if (text.contains('@')) {
+      return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text) ? text : null;
+    }
+    if (RegExp(r'[a-z]').hasMatch(text)) return null;
+    var digits = text.replaceAll(RegExp(r'\D'), '');
+    // +91 98765 43210 and 098765 43210 are the same number.
+    if (digits.length == 12 && digits.startsWith('91')) {
+      digits = digits.substring(2);
+    } else if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return digits.length == 10 ? '$digits$_phoneDomain' : null;
+  }
+
+  static const badAccount =
+      'Type a 10-digit phone number, or an email address like name@example.com.';
+
+  Future<T> _busy<T>(Future<T> Function() work) async {
+    _loading = true;
+    notifyListeners();
+    try {
+      return await work();
     } finally {
       _loading = false;
       notifyListeners();
     }
   }
 
-  Future<bool> signUp(String phone, String password, String name) async {
-    try {
-      _loading = true;
-      notifyListeners();
+  static String _explain(Object error) {
+    final code = error is FirebaseException ? error.code : '';
+    return switch (code) {
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' ||
+      'invalid-login-credentials' ||
+      'INVALID_LOGIN_CREDENTIALS' =>
+        "That doesn't match an account. Check the phone number or email, "
+            'then type the password again.',
+      'too-many-requests' =>
+        'Too many tries. Wait a few minutes, then try again.',
+      'network-request-failed' || 'unavailable' =>
+        "You're not connected to the internet. Check your connection and "
+            'try again.',
+      'email-already-in-use' =>
+        'There is already an account with this phone number or email. '
+            'Sign in instead.',
+      'weak-password' => 'Choose a longer password: at least 6 characters.',
+      'invalid-email' => badAccount,
+      'user-disabled' => 'This account has been switched off.',
+      'operation-not-allowed' =>
+        'This way of signing in is switched off at the moment.',
+      'unauthorized-domain' =>
+        'Google sign-in is not set up for this web address yet. Use a phone '
+            'number or email instead.',
+      'account-exists-with-different-credential' =>
+        'There is already an account with this email. Sign in with its '
+            'password instead.',
+      'credential-already-in-use' || 'provider-already-linked' =>
+        'That Google account already belongs to another ReadFlow account.',
+      'requires-recent-login' =>
+        'To keep the account safe, sign out, sign in again, and then try once '
+            'more.',
+      _ => 'Something went wrong. Please try again in a moment.',
+    };
+  }
 
-      var res = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: '$phone@readflow.com',
-        password: password,
+  Future<String?> login(String typed, String password) => _busy(() async {
+    final account = accountFor(typed);
+    if (account == null) return badAccount;
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: account,
+        password: password.trim(),
       );
-      if (res.user != null) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(res.user!.uid)
-            .set({
-              "email": '$phone@readflow.com',
-              "userName": name,
-              "cefrLevel": 'A1',
-              "role": "student",
-            });
-
-        // await FirebaseFirestore.instance.collection('score').add({
-        //   'uid' : FirebaseAuth.instance.currentUser!.uid,
-        //   'score_toungue' : score,
-        //   'total_score' : 100,
-        //   'createdAt' :Timestamp.now(),
-        // });
-      }
-      return res.user != null;
-    } catch (e) {
-      return false;
-    } finally {
-      _loading = false;
-      notifyListeners();
-    }
-  }
-
-  String? _accessToken;
-  String? get accessToken => _accessToken;
-
-  /// Initiates a Google sign-in redirect. The browser navigates to Google's
-  /// auth page; when it returns, [handleGoogleRedirectResult] picks up the
-  /// result. Using redirect instead of a popup avoids browser popup-blockers.
-  Future<void> signInWithGoogleRedirect() async {
-    final GoogleAuthProvider googleProvider = GoogleAuthProvider();
-    await FirebaseAuth.instance.signInWithRedirect(googleProvider);
-    // Browser navigates away — nothing more to do here.
-  }
-
-  /// Must be called once on app startup (before checking currentUser) so that
-  /// any pending redirect result is consumed and the new-user Firestore doc is
-  /// created when needed.
-  Future<UserCredential?> handleGoogleRedirectResult() async {
-    try {
-      final result = await FirebaseAuth.instance.getRedirectResult();
-      if (result.user == null) return null;
-
-      // Create a Firestore profile for brand-new Google users.
-      if (result.additionalUserInfo?.isNewUser == true) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(result.user!.uid)
-            .set({
-              'email': result.user!.email,
-              'userName': result.user!.displayName ?? 'Learner',
-              'cefrLevel': 'A1',
-              'role': 'student',
-            });
-      }
-
-      _accessToken =
-          (result.credential as OAuthCredential?)?.accessToken;
-      notifyListeners();
-      return result;
-    } catch (e) {
-      debugPrint('Error handling Google redirect result: $e');
       return null;
+    } catch (e) {
+      debugPrint('login: $e');
+      return _explain(e);
+    }
+  });
+
+  Future<String?> signUp({
+    required String typed,
+    required String password,
+    required String name,
+    required bool teacher,
+  }) => _busy(() async {
+    final account = accountFor(typed);
+    if (account == null) return badAccount;
+    try {
+      final result = await _auth.createUserWithEmailAndPassword(
+        email: account,
+        password: password.trim(),
+      );
+      final user = result.user!;
+      // If the next steps are cut short, the name is still known.
+      await user.updateDisplayName(name);
+      await _profile(user.uid).set({
+        'email': account,
+        'userName': name,
+        'cefrLevel': 'A1',
+        'role': 'student',
+      });
+      if (teacher) await ClassCodeService.registerAsTeacher(user.uid);
+      return null;
+    } catch (e) {
+      debugPrint('signUp: $e');
+      return _explain(e);
+    }
+  });
+
+  // ── Google ─────────────────────────────────────────────────────────────────
+
+  static const _pendingTeacher = 'googleSignUpAsTeacher';
+
+  /// Signs in with Google in a small window. If the browser blocks windows,
+  /// the whole page goes to Google and comes back.
+  Future<GoogleResult> continueWithGoogle({bool teacher = false}) =>
+      _busy(() async {
+        try {
+          final result = await _auth.signInWithPopup(GoogleAuthProvider());
+          return _afterGoogle(result, teacher: teacher);
+        } on FirebaseException catch (e) {
+          switch (e.code) {
+            case 'popup-closed-by-user':
+            case 'cancelled-popup-request':
+            case 'user-cancelled':
+              return const GoogleResult();
+            case 'popup-blocked':
+            case 'operation-not-supported-in-this-environment':
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool(_pendingTeacher, teacher);
+              await _auth.signInWithRedirect(GoogleAuthProvider());
+              return const GoogleResult();
+          }
+          debugPrint('continueWithGoogle: $e');
+          return GoogleResult(problem: _explain(e));
+        } catch (e) {
+          debugPrint('continueWithGoogle: $e');
+          return GoogleResult(problem: _explain(e));
+        }
+      });
+
+  Future<GoogleResult> _afterGoogle(
+    UserCredential result, {
+    required bool teacher,
+  }) async {
+    final user = result.user;
+    if (user == null) return const GoogleResult();
+    final isNew = result.additionalUserInfo?.isNewUser ?? false;
+    if (isNew) {
+      await _profile(user.uid).set({
+        'email': user.email,
+        'userName': user.displayName ?? 'Learner',
+        'cefrLevel': 'A1',
+        'role': 'student',
+      }, SetOptions(merge: true));
+      if (teacher) await ClassCodeService.registerAsTeacher(user.uid);
+    }
+    return GoogleResult(signedIn: true, isNew: isNew);
+  }
+
+  /// Finishes a sign-in that had to leave the page. Call once at start-up.
+  Future<GoogleResult> handleGoogleRedirectResult() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final teacher = prefs.getBool(_pendingTeacher) ?? false;
+      final result = await _auth.getRedirectResult();
+      await prefs.remove(_pendingTeacher);
+      return _afterGoogle(result, teacher: teacher);
+    } catch (e) {
+      debugPrint('handleGoogleRedirectResult: $e');
+      return GoogleResult(problem: _explain(e));
     }
   }
+
+  // ── Getting back in ────────────────────────────────────────────────────────
+
+  /// Emails a link for choosing a new password. Only works for accounts made
+  /// with an email address.
+  Future<String?> sendPasswordEmail(String email) => _busy(() async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      return null;
+    } on FirebaseException catch (e) {
+      // Don't say whether an address has an account.
+      if (e.code == 'user-not-found') return null;
+      debugPrint('sendPasswordEmail: $e');
+      return _explain(e);
+    }
+  });
+
+  bool _has(String provider) =>
+      _auth.currentUser?.providerData.any((p) => p.providerId == provider) ??
+      false;
+  bool get hasPassword => _has('password');
+  bool get hasGoogle => _has('google.com');
+
+  /// Adds a grown-up's Google account to a phone account, as a second way in.
+  /// Returns null when it worked, or when the window was closed.
+  Future<String?> addGoogle() => _busy(() async {
+    try {
+      await _auth.currentUser?.linkWithPopup(GoogleAuthProvider());
+      await _auth.currentUser?.reload();
+      return null;
+    } on FirebaseException catch (e) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request') {
+        return null;
+      }
+      debugPrint('addGoogle: $e');
+      return e.code == 'popup-blocked'
+          ? 'Your browser blocked the Google window. Allow pop-ups for '
+              'ReadFlow and try again.'
+          : _explain(e);
+    }
+  });
+
+  /// Changes the password. Someone who came in with Google, because they
+  /// forgot it, leaves [current] empty.
+  Future<String?> changePassword({
+    required String current,
+    required String next,
+  }) => _busy(() async {
+    final user = _auth.currentUser;
+    if (user == null) return 'Sign in first.';
+    try {
+      if (current.trim().isNotEmpty) {
+        await user.reauthenticateWithCredential(
+          EmailAuthProvider.credential(
+            email: user.email!,
+            password: current.trim(),
+          ),
+        );
+      }
+      await user.updatePassword(next.trim());
+      return null;
+    } on FirebaseException catch (e) {
+      debugPrint('changePassword: $e');
+      return switch (e.code) {
+        'invalid-credential' ||
+        'wrong-password' => 'The old password is not right. Try again.',
+        'requires-recent-login' => 'Type your old password as well.',
+        _ => _explain(e),
+      };
+    }
+  });
 }

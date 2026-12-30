@@ -13,7 +13,7 @@ int levenshteinDistance(String a, String b) {
 
   // Use two rows to keep memory O(min(|a|,|b|)).
   final shorter = a.length <= b.length ? a : b;
-  final longer  = a.length <= b.length ? b : a;
+  final longer = a.length <= b.length ? b : a;
 
   List<int> prev = List<int>.generate(shorter.length + 1, (i) => i);
   List<int> curr = List<int>.filled(shorter.length + 1, 0);
@@ -23,9 +23,9 @@ int levenshteinDistance(String a, String b) {
     for (int j = 1; j <= shorter.length; j++) {
       final cost = longer[i - 1] == shorter[j - 1] ? 0 : 1;
       curr[j] = _min3(
-        curr[j - 1] + 1,     // insertion
-        prev[j] + 1,         // deletion
-        prev[j - 1] + cost,  // substitution
+        curr[j - 1] + 1, // insertion
+        prev[j] + 1, // deletion
+        prev[j - 1] + cost, // substitution
       );
     }
     final tmp = prev;
@@ -51,26 +51,49 @@ double wordSimilarity(String a, String b) {
 /// Splits a passage or a transcript into comparable words: lower case, no
 /// punctuation, and with small numbers spelled out, because speech
 /// recognition writes "6" where a child reads "six".
-List<String> speechWords(String text) => text
-    .toLowerCase()
-    .replaceAll(RegExp(r'[-–—/]'), ' ')
-    .replaceAll(RegExp(r"[^a-z0-9\s]"), '')
-    .split(RegExp(r'\s+'))
-    .where((w) => w.isNotEmpty)
-    .map((w) => _numberWords[w] ?? w)
-    .toList();
+List<String> speechWords(String text) =>
+    text
+        .toLowerCase()
+        .replaceAll(RegExp(r'[-–—/]'), ' ')
+        .replaceAll(RegExp(r"[^a-z0-9\s]"), '')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => _numberWords[w] ?? w)
+        .toList();
 
 const _numberWords = {
-  '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
-  '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine',
-  '10': 'ten', '11': 'eleven', '12': 'twelve', '13': 'thirteen',
-  '14': 'fourteen', '15': 'fifteen', '16': 'sixteen', '17': 'seventeen',
-  '18': 'eighteen', '19': 'nineteen', '20': 'twenty', '30': 'thirty',
-  '40': 'forty', '50': 'fifty', '60': 'sixty', '70': 'seventy',
-  '80': 'eighty', '90': 'ninety', '100': 'hundred',
+  '0': 'zero',
+  '1': 'one',
+  '2': 'two',
+  '3': 'three',
+  '4': 'four',
+  '5': 'five',
+  '6': 'six',
+  '7': 'seven',
+  '8': 'eight',
+  '9': 'nine',
+  '10': 'ten',
+  '11': 'eleven',
+  '12': 'twelve',
+  '13': 'thirteen',
+  '14': 'fourteen',
+  '15': 'fifteen',
+  '16': 'sixteen',
+  '17': 'seventeen',
+  '18': 'eighteen',
+  '19': 'nineteen',
+  '20': 'twenty',
+  '30': 'thirty',
+  '40': 'forty',
+  '50': 'fifty',
+  '60': 'sixty',
+  '70': 'seventy',
+  '80': 'eighty',
+  '90': 'ninety',
+  '100': 'hundred',
 };
 
-/// Counts how many words of [target] were spoken, in order.
+/// Which words of [target] were spoken, in order.
 ///
 /// Words are aligned rather than compared position by position, so one
 /// skipped, repeated or extra word only costs that word and not everything
@@ -78,23 +101,60 @@ const _numberWords = {
 ///
 /// Default threshold of 0.75 means a word needs to be ≥75% similar to count
 /// as correct — forgiving of minor pronunciation/transcription errors.
-int countFuzzyMatches(
+List<bool> fuzzyMatches(
   List<String> target,
   List<String> spoken, {
   double threshold = 0.75,
 }) {
-  // Longest common subsequence, keeping one row at a time.
-  var previous = List<int>.filled(spoken.length + 1, 0);
-  for (final word in target) {
-    final row = List<int>.filled(spoken.length + 1, 0);
+  // Longest common subsequence, then walk back to see which words are in it.
+  final best = List.generate(
+    target.length + 1,
+    (_) => List<int>.filled(spoken.length + 1, 0),
+  );
+  bool same(int i, int j) => wordSimilarity(target[i], spoken[j]) >= threshold;
+  for (var i = 1; i <= target.length; i++) {
     for (var j = 1; j <= spoken.length; j++) {
-      final skip = previous[j] > row[j - 1] ? previous[j] : row[j - 1];
-      final take = wordSimilarity(word, spoken[j - 1]) >= threshold
-          ? previous[j - 1] + 1
-          : 0;
-      row[j] = take > skip ? take : skip;
+      final skip =
+          best[i - 1][j] > best[i][j - 1] ? best[i - 1][j] : best[i][j - 1];
+      final take = same(i - 1, j - 1) ? best[i - 1][j - 1] + 1 : 0;
+      best[i][j] = take > skip ? take : skip;
     }
-    previous = row;
   }
-  return previous.last;
+  final heard = List<bool>.filled(target.length, false);
+  var i = target.length, j = spoken.length;
+  while (i > 0 && j > 0) {
+    if (best[i][j] == best[i - 1][j]) {
+      i--;
+    } else if (best[i][j] == best[i][j - 1]) {
+      j--;
+    } else {
+      heard[i - 1] = true;
+      i--;
+      j--;
+    }
+  }
+  return heard;
+}
+
+/// Counts how many words of [target] were spoken, in order.
+int countFuzzyMatches(
+  List<String> target,
+  List<String> spoken, {
+  double threshold = 0.75,
+}) => fuzzyMatches(target, spoken, threshold: threshold).where((w) => w).length;
+
+/// True if [answer] contains one of [keywords]. Small spelling or hearing
+/// slips in longer words are forgiven: these questions are about understanding.
+bool mentionsAny(String answer, List<String> keywords) {
+  final words = speechWords(answer);
+  return keywords.any((keyword) {
+    final wanted = speechWords(keyword);
+    return wanted.isNotEmpty &&
+        wanted.every(
+          (w) => words.any(
+            (said) =>
+                said == w || (w.length > 3 && wordSimilarity(said, w) >= 0.75),
+          ),
+        );
+  });
 }

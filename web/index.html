@@ -1,24 +1,15 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    `flutter build` fills in the base address. For a site in a subfolder, build
+    with --base-href.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="ReadFlow is a free, dyslexia-friendly reading app for children aged 5–11. Read aloud, get gentle feedback and grow step by step, word by word.">
+  <meta name="description" content="ReadFlow is a free, dyslexia-friendly reading app for children aged 5 to 10. Read aloud, get gentle feedback and grow step by step, word by word.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,8 +23,66 @@
   <title>ReadFlow</title>
   <meta name="theme-color" content="#F5EFDD">
   <link rel="manifest" href="manifest.json">
+
+  <!-- Shown at once, while the app itself is still downloading. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #F5EFDD; }
+    #loading {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
+      background: #F5EFDD; color: #322C21;
+      font: 800 20px/1.4 Nunito, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      transition: opacity .25s;
+    }
+    #loading.done { opacity: 0; pointer-events: none; }
+    #loading svg { width: 193px; height: 150px; }
+    #loading .bar {
+      width: 200px; height: 14px; border: 2px solid #322C21; border-radius: 14px;
+      background: #FCFAF2; overflow: hidden;
+    }
+    #loading .bar::before {
+      content: ""; display: block; width: 40%; height: 100%; background: #6CC48A;
+      animation: slide 1.5s ease-in-out infinite alternate;
+    }
+    @keyframes slide { from { transform: translateX(0) } to { transform: translateX(150%) } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading .bar::before { width: 100%; animation: none; }
+    }
+    #slow { visibility: hidden; font-size: 17px; font-weight: 600; max-width: 320px; }
+    #slow.show { visibility: visible; }
+  </style>
 </head>
 <body>
+  <div id="loading" role="status">
+    <svg viewBox="90 90 900 700" aria-hidden="true" fill="none" stroke="#32312F"
+         stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M293 612H787L881 759H200Z" fill="#FFED95"/>
+      <circle cx="540" cy="363" r="152" fill="#FFDFCB"/>
+      <path d="M546 208Q526 190 528 158"/>
+      <path d="M455 360q25 20 50 0M575 360q25 20 50 0"/>
+      <path d="M293 355L509 430V612H293ZM787 355L572 430V612H787ZM509 430H572V612H509Z" fill="#C5E2F6"/>
+      <ellipse cx="292" cy="494" rx="39" ry="45" fill="#FFDFCB"/>
+      <ellipse cx="788" cy="494" rx="39" ry="45" fill="#FFDFCB"/>
+    </svg>
+    <div>Getting your books ready…</div>
+    <div class="bar"></div>
+    <div id="slow">This is taking a while. Check your internet connection, or reload the page.</div>
+  </div>
+  <script>
+    (function () {
+      var loading = document.getElementById('loading');
+      var slow = setTimeout(function () {
+        document.getElementById('slow').classList.add('show');
+      }, 25000);
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slow);
+        loading.classList.add('done');
+        setTimeout(function () { loading.remove(); }, 300);
+      });
+    })();
+  </script>
+
   <div id="recaptcha-container"></div>
   <script src="flutter_bootstrap.js" async></script>
 </body>

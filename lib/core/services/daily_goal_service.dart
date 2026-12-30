@@ -1,29 +1,30 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Goal difficulty levels
-// ─────────────────────────────────────────────────────────────────────────────
+import '../local/user_session.dart';
 
-enum GoalDifficulty { easy, medium, hard }
+enum GoalDifficulty {
+  easy('Easy', games: 2, minutes: 5),
+  medium('Medium', games: 3, minutes: 10),
+  hard('Hard', games: 5, minutes: 20);
 
-class GoalTarget {
-  final int activities;    // number of activity sessions to complete
-  final int readingSeconds; // total seconds of active reading
-
-  const GoalTarget({required this.activities, required this.readingSeconds});
-
-  int get readingMinutes => readingSeconds ~/ 60;
+  const GoalDifficulty(
+    this.label, {
+    required this.games,
+    required this.minutes,
+  });
+  final String label;
+  final int games;
+  final int minutes;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Snapshot of today's goal state
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// How far a learner is today.
 class DailyGoalState {
   final GoalDifficulty difficulty;
   final int activitiesCompleted;
   final int readingSeconds;
-  final bool celebrated; // true once the celebration has already fired today
+
+  /// True once today's celebration has been shown.
+  final bool celebrated;
 
   const DailyGoalState({
     required this.difficulty,
@@ -32,108 +33,85 @@ class DailyGoalState {
     required this.celebrated,
   });
 
-  GoalTarget get target => DailyGoalService.targetFor(difficulty);
-
-  bool get activitiesDone => activitiesCompleted >= target.activities;
-  bool get readingDone    => readingSeconds      >= target.readingSeconds;
-  bool get isComplete     => activitiesDone && readingDone;
+  int get minutesRead => readingSeconds ~/ 60;
+  bool get activitiesDone => activitiesCompleted >= difficulty.games;
+  bool get readingDone => minutesRead >= difficulty.minutes;
+  bool get isComplete => activitiesDone && readingDone;
 
   double get activityFraction =>
-      (activitiesCompleted / target.activities).clamp(0.0, 1.0);
+      (activitiesCompleted / difficulty.games).clamp(0.0, 1.0);
   double get readingFraction =>
-      (readingSeconds / target.readingSeconds).clamp(0.0, 1.0);
+      (readingSeconds / (difficulty.minutes * 60)).clamp(0.0, 1.0);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Service — all reads and writes go through static methods
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Today's goal: a number of finished games and minutes of reading. Kept per
+/// learner, so children who share a device each have their own.
 class DailyGoalService {
   DailyGoalService._();
 
-  static const _targets = {
-    GoalDifficulty.easy:   GoalTarget(activities: 2, readingSeconds: 300),  // 5 min
-    GoalDifficulty.medium: GoalTarget(activities: 3, readingSeconds: 600),  // 10 min
-    GoalDifficulty.hard:   GoalTarget(activities: 5, readingSeconds: 1200), // 20 min
-  };
+  static String _key(String name) {
+    final uid = UserSession.uid;
+    return uid == null ? name : '${name}_$uid';
+  }
 
-  static GoalTarget targetFor(GoalDifficulty d) => _targets[d]!;
+  static String get _date => _key('goalDate');
+  static String get _difficulty => _key('goalDifficulty');
+  static String get _games => _key('goalActivityCount');
+  static String get _seconds => _key('goalReadingSeconds');
+  static String get _celebrated => _key('goalCelebrated');
 
-  // ── SharedPreferences keys ─────────────────────────────────────────────────
-  static const _kDate        = 'goalDate';
-  static const _kDifficulty  = 'goalDifficulty';
-  static const _kActivities  = 'goalActivityCount';
-  static const _kReadSecs    = 'goalReadingSeconds';
-  static const _kCelebrated  = 'goalCelebrated';
-
-  static String _today() {
-    final n = DateTime.now();
+  static String today([DateTime? now]) {
+    final n = now ?? DateTime.now();
     return '${n.year}-${n.month.toString().padLeft(2, '0')}-'
         '${n.day.toString().padLeft(2, '0')}';
   }
 
-  /// Resets daily counters if the stored date is not today.
-  static Future<void> _resetIfNewDay(SharedPreferences prefs) async {
-    if (prefs.getString(_kDate) != _today()) {
-      await prefs.setString(_kDate, _today());
-      await prefs.setInt(_kActivities, 0);
-      await prefs.setInt(_kReadSecs, 0);
-      await prefs.setBool(_kCelebrated, false);
+  static Future<SharedPreferences> _open() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_date) != today()) {
+      await prefs.setString(_date, today());
+      await prefs.setInt(_games, 0);
+      await prefs.setInt(_seconds, 0);
+      await prefs.setBool(_celebrated, false);
     }
+    return prefs;
   }
 
-  // ── Public API ─────────────────────────────────────────────────────────────
-
-  /// Loads the current goal state (auto-resets if a new day has started).
   static Future<DailyGoalState> loadState() async {
-    final prefs = await SharedPreferences.getInstance();
-    await _resetIfNewDay(prefs);
-
-    final diffName = prefs.getString(_kDifficulty) ?? 'medium';
-    final diff = GoalDifficulty.values.firstWhere(
-      (d) => d.name == diffName,
-      orElse: () => GoalDifficulty.medium,
-    );
-
+    final prefs = await _open();
+    final saved =
+        prefs.getString(_difficulty) ?? prefs.getString('goalDifficulty');
     return DailyGoalState(
-      difficulty:            diff,
-      activitiesCompleted:   prefs.getInt(_kActivities)  ?? 0,
-      readingSeconds:        prefs.getInt(_kReadSecs)    ?? 0,
-      celebrated:            prefs.getBool(_kCelebrated) ?? false,
+      difficulty: GoalDifficulty.values.firstWhere(
+        (d) => d.name == saved,
+        orElse: () => GoalDifficulty.medium,
+      ),
+      activitiesCompleted: prefs.getInt(_games) ?? 0,
+      readingSeconds: prefs.getInt(_seconds) ?? 0,
+      celebrated: prefs.getBool(_celebrated) ?? false,
     );
   }
 
-  /// Persists the chosen difficulty level.
-  static Future<void> setDifficulty(GoalDifficulty d) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kDifficulty, d.name);
-  }
+  static Future<void> setDifficulty(GoalDifficulty d) async =>
+      (await _open()).setString(_difficulty, d.name);
 
-  /// Call once each time a user completes an activity session.
+  /// Call once for every finished round.
   static Future<void> incrementActivity() async {
-    final prefs = await SharedPreferences.getInstance();
-    await _resetIfNewDay(prefs);
-    await prefs.setInt(
-      _kActivities,
-      (prefs.getInt(_kActivities) ?? 0) + 1,
-    );
+    final prefs = await _open();
+    await prefs.setInt(_games, (prefs.getInt(_games) ?? 0) + 1);
   }
 
-  /// Accumulates reading seconds. Capped at 5 minutes per call to avoid
-  /// inflated values from paused sessions.
+  /// Adds time spent in a game. At most 30 minutes at once, in case a tab was
+  /// left open.
   static Future<void> addReadingSeconds(int seconds) async {
     if (seconds <= 0) return;
-    final prefs = await SharedPreferences.getInstance();
-    await _resetIfNewDay(prefs);
+    final prefs = await _open();
     await prefs.setInt(
-      _kReadSecs,
-      (prefs.getInt(_kReadSecs) ?? 0) + seconds.clamp(0, 300),
+      _seconds,
+      (prefs.getInt(_seconds) ?? 0) + seconds.clamp(0, 1800),
     );
   }
 
-  /// Marks today's celebration as shown so it only fires once per day.
-  static Future<void> markCelebrated() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kCelebrated, true);
-  }
+  static Future<void> markCelebrated() async =>
+      (await _open()).setBool(_celebrated, true);
 }

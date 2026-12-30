@@ -1,11 +1,28 @@
-import 'dart:convert';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../../core/config/app_secrets.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/local/learner_stats.dart';
+import '../../../core/local/level_recorder.dart';
+import '../../../core/local/user_session.dart';
+import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
+import '../../../core/theme/levels.dart';
+import '../../../core/widgets/flo.dart';
+import '../../../core/widgets/picture.dart';
+import '../../../data/model/cefr_data.dart';
+import '../activity_info.dart';
+
+/// The word for [day]. Everyone on Levels 1 and 2 gets the same one, and so
+/// does everyone above.
+DailyWord wordFor(DateTime day, {required bool hard}) {
+  final words = dailyWords.where((w) => w.hard == hard).toList();
+  final number =
+      DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
+      Duration.millisecondsPerDay;
+  return words[number % words.length];
+}
 
 class WordOfTheDayPage extends StatefulWidget {
   const WordOfTheDayPage({super.key});
@@ -15,233 +32,249 @@ class WordOfTheDayPage extends StatefulWidget {
 }
 
 class _WordOfTheDayPageState extends State<WordOfTheDayPage> {
-  String word = '';
-  String definition = '';
-  String example = '';
-  bool isLoading = false;
+  static const _firstTryXp = 25;
+  static const _laterXp = 10;
 
-  final FlutterTts flutterTts = FlutterTts();
+  final DateTime _today = DateTime.now();
+  final bool _hard = !isEasyLevel(UserSession.cefrLevel);
+  late final DailyWord _word = wordFor(_today, hard: _hard);
+  late final List<String> _meanings = _quizOptions();
+  final Set<String> _wrong = {};
+  RoundOutcome? _outcome;
+  bool _saving = false;
+
+  List<String> _quizOptions() {
+    final random = Random(_today.day);
+    final others =
+        dailyWords
+            .where((w) => w.hard == _hard && w.word != _word.word)
+            .map((w) => w.meaning)
+            .toList()
+          ..shuffle(random);
+    return [_word.meaning, ...others.take(2)]..shuffle(random);
+  }
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (FirebaseAuth.instance.currentUser == null) {
-        Navigator.pushReplacementNamed(context, '/signin');
-        return;
-      }
-    });
-    _loadWordOfTheDay();
+  void dispose() {
+    Speaker.instance.stop();
+    super.dispose();
   }
 
-  Future<void> _loadWordOfTheDay() async {
-    setState(() => isLoading = true);
-    final prefs = await SharedPreferences.getInstance();
-    final today = DateTime.now().toIso8601String().split('T').first;
-    final cacheKey = 'word_of_the_day_$today';
-
-    final cached = prefs.getString(cacheKey);
-    if (cached != null) {
-      final data = jsonDecode(cached);
-      setState(() {
-        word = data['word'];
-        definition = data['definition'];
-        example = data['example'];
-        isLoading = false;
-      });
+  Future<void> _answer(String meaning) async {
+    if (_saving) return;
+    if (meaning != _word.meaning) {
+      setState(() => _wrong.add(meaning));
       return;
     }
-
-    final fetchedWord = await _fetchRandomWord();
-
-    final defResponse = await http.get(
-      Uri.parse('https://api.dictionaryapi.dev/api/v2/entries/en/$fetchedWord'),
+    _saving = true;
+    LearnerStats.instance.finishTodaysWord();
+    final outcome = await saveRound(
+      activity: Activities.wordOfTheDay.savedName,
+      category: Activities.wordOfTheDay.skill,
+      correct: 1,
+      total: 1,
+      maxXp: _wrong.isEmpty ? _firstTryXp : _laterXp,
+      seconds: 60,
     );
-
-    if (defResponse.statusCode == 200) {
-      final List<dynamic> arr = jsonDecode(defResponse.body);
-      final Map<String, dynamic> data = arr.isNotEmpty ? arr[0] : {};
-
-      final meanings = (data['meanings'] as List<dynamic>?) ?? [];
-      String defText = 'No definition available.';
-      String exampleText = 'No example available.';
-      if (meanings.isNotEmpty) {
-        final defList = (meanings[0]['definitions'] as List<dynamic>?) ?? [];
-        if (defList.isNotEmpty) {
-          final defObj = defList[0] as Map<String, dynamic>;
-          defText = defObj['definition'] ?? defText;
-          exampleText = defObj['example'] ?? exampleText;
-        }
-      }
-
-      setState(() {
-        word = data['word'] ?? fetchedWord;
-        definition = defText;
-        example = exampleText;
-        isLoading = false;
-      });
-
-      await prefs.setString(
-        cacheKey,
-        jsonEncode({
-          'word': word,
-          'definition': definition,
-          'example': example,
-        }),
-      );
-    } else {
-      setState(() {
-        word = 'Unavailable';
-        definition = '';
-        example = '';
-        isLoading = false;
-      });
-    }
-  }
-
-  Future<String> _fetchRandomWord() async {
-    final apiKey = AppSecrets.wordnikApiKey;
-    if (apiKey.isEmpty) {
-      return 'serendipity';
-    }
-    final response = await http.get(
-      Uri.parse('https://api.wordnik.com/v4/words.json/randomWord?api_key=$apiKey'),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return data['word'] ?? 'unknown';
-    } else {
-      return 'unknown';
-    }
-  }
-
-  Future<void> _speakWord() async {
-    await flutterTts.setLanguage('en-IN');
-    await flutterTts.setSpeechRate(0.45);
-    await flutterTts.setPitch(1.0);
-    await flutterTts.speak(word);
+    if (mounted) setState(() => _outcome = outcome);
   }
 
   @override
   Widget build(BuildContext context) {
+    context.watch<LearnerStats>();
+    final done = LearnerStats.instance.wordDoneToday;
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      appBar: AppBarWidget(title: 'Word of the Day'),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Hero word card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFCCF5F2), Color(0xFFFEF3C7)],
-                      begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    boxShadow: AppShadows.card,
+      appBar: const PageHeader('Word of the Day'),
+      body: PageScroll(
+        children: [
+          _wordCard(),
+          const SizedBox(height: 18),
+          if (!done)
+            _quiz()
+          else ...[
+            FloSays(
+              color: AppColors.leafLight,
+              child: Column(
+                children: [
+                  Text(
+                    _outcome == null
+                        ? "You already have today's word!"
+                        : 'Yes! That word is yours now.',
+                    textAlign: TextAlign.center,
+                    style: AppText.head(23),
                   ),
-                  child: Column(children: [
-                    Container(
-                      width: 64, height: 64,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        shape: BoxShape.circle,
-                        boxShadow: AppShadows.glow(AppColors.teal),
-                      ),
-                      child: const Icon(Icons.auto_awesome_rounded, color: AppColors.teal, size: 30),
+                  if (_outcome case final outcome?) ...[
+                    const SizedBox(height: 8),
+                    AppTag(
+                      '+${outcome.xp} XP',
+                      color: AppColors.surface,
+                      size: 18,
                     ),
-                    const SizedBox(height: 16),
-                    AppPill("Today's Word", bg: AppColors.tealLight, fg: AppColors.teal, icon: Icons.calendar_today_rounded),
-                    const SizedBox(height: 14),
-                    Text(
-                      word,
-                      style: AppText.head(38, color: AppColors.ink),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    GestureDetector(
-                      onTap: _speakWord,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: AppColors.teal,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                          boxShadow: AppShadows.glow(AppColors.teal),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.volume_up_rounded, color: Colors.white, size: 20),
-                          const SizedBox(width: 8),
-                          Text('Hear it', style: AppText.head(14, color: Colors.white)),
-                        ]),
-                      ),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 20),
-                // Definition card
-                _infoCard(
-                  icon: Icons.menu_book_rounded,
-                  color: AppColors.purple,
-                  label: 'Definition',
-                  content: definition,
-                ),
-                const SizedBox(height: 14),
-                // Example card
-                _infoCard(
-                  icon: Icons.format_quote_rounded,
-                  color: AppColors.gold,
-                  label: 'Example',
-                  content: example,
-                ),
-                const SizedBox(height: 28),
-                // Refresh button
-                AppOutlineBtn(
-                  label: 'Load New Word',
-                  icon: Icons.refresh_rounded,
-                  color: AppColors.teal,
-                  onTap: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    final today = DateTime.now().toIso8601String().split('T').first;
-                    await prefs.remove('word_of_the_day_$today');
-                    _loadWordOfTheDay();
-                  },
-                ),
-                const SizedBox(height: 32),
-              ]),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Come back tomorrow for a new one.',
+                    textAlign: TextAlign.center,
+                    style: AppText.body(18),
+                  ),
+                ],
+              ),
             ),
+            for (final badge in _outcome?.badges ?? const []) ...[
+              const SizedBox(height: 14),
+              AppCard(
+                color: AppColors.sunLight,
+                child: Row(
+                  children: [
+                    Picture(badge.picture, size: 56),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        'New badge: ${badge.name}!',
+                        style: AppText.head(21),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 28),
+          const SectionTitle('Words from the last few days'),
+          for (var back = 1; back <= 5; back++) ...[
+            _oldWord(
+              wordFor(
+                DateTime(_today.year, _today.month, _today.day - back),
+                hard: _hard,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _infoCard({
-    required IconData icon,
-    required Color color,
-    required String label,
-    required String content,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border, width: 1.5),
-        boxShadow: AppShadows.soft,
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          AppIconBox(icon, color: color, size: 18, padding: 9),
-          const SizedBox(width: 10),
-          Text(label, style: AppText.head(14, color: color)),
-        ]),
+  Widget _wordCard() => AppCard(
+    color: AppColors.sun,
+    child: Column(
+      children: [
+        if (Picture.exists(_word.word))
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: AppColors.ink, width: 2),
+            ),
+            child: Picture(_word.word, size: 128),
+          ),
         const SizedBox(height: 12),
-        Text(content, style: AppText.body(15, color: AppColors.ink)),
-      ]),
-    );
-  }
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(_word.word, style: AppText.head(50)),
+        ),
+        const SizedBox(height: 10),
+        SpeakButton(
+          _word.word,
+          size: 60,
+          color: AppColors.surface,
+          label: 'Hear the word',
+        ),
+        const SizedBox(height: 16),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'What it means',
+                style: AppText.body(16, w: FontWeight.w800),
+              ),
+              Text(_word.meaning, style: AppText.passage(23)),
+              const SizedBox(height: 12),
+              Text(
+                'How to use it',
+                style: AppText.body(16, w: FontWeight.w800),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(_word.example, style: AppText.passage(23)),
+                  ),
+                  const SizedBox(width: 8),
+                  SpeakButton('${_word.meaning}. ${_word.example}'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _quiz() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle(
+        'Quick question',
+        note:
+            _wrong.isEmpty
+                ? 'Get it right first time for $_firstTryXp XP!'
+                : 'Look at the word card and try again.',
+      ),
+      AppCard(
+        color: AppColors.lilacLight,
+        child: Text(
+          'What does “${_word.word}” mean?',
+          style: AppText.passage(23, w: FontWeight.w800),
+        ),
+      ),
+      const SizedBox(height: 14),
+      for (final meaning in _meanings) ...[
+        Opacity(
+          opacity: _wrong.contains(meaning) ? 0.5 : 1,
+          child: AppCard(
+            label: meaning,
+            radius: AppRadius.md,
+            color:
+                _wrong.contains(meaning)
+                    ? AppColors.orangeLight
+                    : AppColors.surface,
+            onTap: _wrong.contains(meaning) ? null : () => _answer(meaning),
+            child: Text(meaning, style: AppText.body(20, w: FontWeight.w700)),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    ],
+  );
+
+  Widget _oldWord(DailyWord word) => AppCard(
+    padding: const EdgeInsets.all(12),
+    child: Row(
+      children: [
+        Picture(
+          word.word,
+          size: 52,
+          fallback: const Icon(
+            Icons.auto_awesome_rounded,
+            size: 40,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(word.word, style: AppText.head(20)),
+              Text(word.meaning, style: AppText.body(16)),
+            ],
+          ),
+        ),
+        SpeakButton('${word.word}. ${word.meaning}'),
+      ],
+    ),
+  );
 }

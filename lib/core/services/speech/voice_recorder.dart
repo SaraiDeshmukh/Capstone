@@ -30,11 +30,16 @@ class VoiceRecorder {
     required this.onChanged,
     required this.onFinished,
     SpeechEngine? engine,
+    this.finishLimit = const Duration(milliseconds: 2500),
   }) : _engine = engine ?? createSpeechEngine();
 
   final void Function() onChanged;
   final void Function(String transcript) onFinished;
   final SpeechEngine _engine;
+
+  /// How long to wait for the last words. Some browsers never confirm that
+  /// they stopped.
+  final Duration finishLimit;
 
   /// Long enough for a child to pause between words.
   static const pauseLimit = Duration(seconds: 5);
@@ -102,8 +107,7 @@ class VoiceRecorder {
     if (_state == VoiceState.listening) {
       _state = VoiceState.finishing;
       onChanged();
-      // Some browsers never confirm that they stopped.
-      _stopGuard = Timer(const Duration(milliseconds: 2500), () {
+      _stopGuard = Timer(finishLimit, () {
         _engine.cancel();
         _finish(null);
       });
@@ -131,8 +135,10 @@ class VoiceRecorder {
   }
 
   void _onSpeech() {
-    if (_state != VoiceState.listening || _firstHeard != null) return;
-    _firstHeard = _lastHeard = _clock.elapsed;
+    if (_state != VoiceState.listening) return;
+    _lastHeard = _clock.elapsed;
+    if (_firstHeard != null) return;
+    _firstHeard = _lastHeard;
     onChanged();
   }
 

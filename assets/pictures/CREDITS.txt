@@ -1,0 +1,5 @@
+The pictures in this folder are from OpenMoji, the open-source emoji and icon project.
+Website: https://openmoji.org
+Licence: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+They were turned into small PNG files. The drawings themselves were not changed.

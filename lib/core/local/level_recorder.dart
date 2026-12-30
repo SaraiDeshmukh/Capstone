@@ -1,44 +1,90 @@
+import 'dart:async';
+
+import '../services/daily_goal_service.dart';
+import 'badges.dart';
+import 'learner_stats.dart';
 import 'progresslogger.dart';
 import 'progressmanager.dart';
 import 'user_session.dart';
 
-/// Saves a finished activity level and raises the learner's CEFR level when
-/// every skill qualifies.
+/// What a finished round earned.
+class RoundOutcome {
+  const RoundOutcome({
+    required this.xp,
+    required this.passed,
+    required this.badges,
+    this.newLevel,
+  });
+  final int xp;
+  final bool passed;
+  final List<BadgeInfo> badges;
+
+  /// The new level, if this round moved the learner up.
+  final String? newLevel;
+}
+
+/// How many right answers out of [total] count as a pass (80%).
+int passScore(int total) => (total * UserProgressManager.passMark / 100).ceil();
+
+/// Saves a finished round: XP, today's goal, badges and, when every skill has
+/// reached the pass mark, the next level.
 ///
-/// Call this *after* updating the screen and don't wait for it: the online
-/// part can take seconds on a slow connection, and never finishes offline.
-Future<void> recordLevelComplete({
+/// Everything is saved on the device before this returns. The online copy is
+/// written in the background, so a slow connection never holds a child up.
+Future<RoundOutcome> saveRound({
   required String activity,
   required SkillCategory category,
   required int correct,
   required int total,
-  required String level,
   required int maxXp,
+  required int seconds,
   int wpm = 0,
 }) async {
-  // On the device first, so XP counts even without a connection.
-  await UserProgressManager().addResult(ActivityResult(
+  final level = UserSession.cefrLevel;
+  final result = ActivityResult(
     activityName: activity,
     category: category,
-    pointsScored: total > 0 ? (correct * maxXp ~/ total) : 0,
+    pointsScored: total > 0 ? (correct * maxXp / total).round() : 0,
     totalPoints: maxXp,
-  ));
-  final leveledUp = UserProgressManager().canLevelUpCEFR();
-  if (leveledUp) {
-    await UserSession.setCefrLevel(UserSession.getNextCefrLevel());
-  }
-  await logActivityProgress(
-    activity: activity,
-    category: switch (category) {
-      SkillCategory.ReadingFluency => 'Reading Fluency',
-      SkillCategory.Spelling       => 'Spelling',
-      SkillCategory.Grammar        => 'Grammar',
-      SkillCategory.Comprehension  => 'Comprehension',
-      SkillCategory.Vocabulary     => 'Vocabulary',
-    },
-    wpm: wpm,
     correct: correct,
-    total: total,
-    level: level,
+    questions: total,
+  );
+  final passed = correct >= passScore(total);
+
+  final progress = UserProgressManager();
+  await progress.addResult(result);
+  await DailyGoalService.incrementActivity();
+  await DailyGoalService.addReadingSeconds(seconds);
+  final badges = [
+    ...await LearnerStats.instance.addRound(
+      result: result,
+      seconds: seconds,
+      pass: passed,
+    ),
+  ];
+
+  unawaited(
+    logActivityProgress(
+      activity: activity,
+      category: category.savedName,
+      wpm: wpm,
+      correct: correct,
+      total: total,
+      level: level,
+    ),
+  );
+
+  String? newLevel;
+  final next = UserSession.getNextCefrLevel();
+  if (next != level && progress.canLevelUpCEFR()) {
+    await UserSession.setCefrLevel(next);
+    badges.addAll(await LearnerStats.instance.levelChanged());
+    newLevel = next;
+  }
+  return RoundOutcome(
+    xp: result.pointsScored,
+    passed: passed,
+    badges: badges,
+    newLevel: newLevel,
   );
 }

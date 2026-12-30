@@ -27,31 +27,33 @@ class ClassCodeService {
 
   // ── Teacher operations ──────────────────────────────────────────────────────
 
-  /// Upgrades [uid] to a teacher account and returns their class code.
+  /// Turns [uid] into a teacher account and returns their class code.
   ///
-  /// Truly idempotent: if a classCode already exists on the document it is
-  /// ALWAYS preserved — never regenerated, even if the role field was
-  /// accidentally reset to something other than 'teacher' elsewhere.
+  /// A teacher who already has a code keeps it. A learner who had joined a
+  /// class gets a new one, because the code on their account belongs to their
+  /// teacher.
   static Future<String> registerAsTeacher(String uid) async {
-    final doc = await _db.collection('users').doc(uid).get();
-    final data = doc.data();
-
-    // Preserve any existing code regardless of what the role field says.
+    final me = _db.collection('users').doc(uid);
+    final data = (await me.get()).data();
     final existing = data?['classCode'] as String?;
+
     if (existing != null && existing.isNotEmpty) {
-      // Repair the role if it was overwritten elsewhere (e.g. by signUp flow).
-      if (data?['role'] != 'teacher') {
-        await _db.collection('users').doc(uid).update({'role': 'teacher'});
+      final owners =
+          await _db
+              .collection('users')
+              .where('role', isEqualTo: 'teacher')
+              .where('classCode', isEqualTo: existing)
+              .limit(2)
+              .get();
+      final someoneElses = owners.docs.any((d) => d.id != uid);
+      if (!someoneElses) {
+        if (data?['role'] != 'teacher') await me.update({'role': 'teacher'});
+        return existing;
       }
-      return existing;
     }
 
-    // No code yet — generate one for the first time.
     final code = _generate();
-    await _db.collection('users').doc(uid).update({
-      'role': 'teacher',
-      'classCode': code,
-    });
+    await me.update({'role': 'teacher', 'classCode': code});
     return code;
   }
 
@@ -72,12 +74,13 @@ class ClassCodeService {
     final upper = code.trim().toUpperCase();
 
     // Verify the code belongs to a teacher.
-    final q = await _db
-        .collection('users')
-        .where('role', isEqualTo: 'teacher')
-        .where('classCode', isEqualTo: upper)
-        .limit(1)
-        .get();
+    final q =
+        await _db
+            .collection('users')
+            .where('role', isEqualTo: 'teacher')
+            .where('classCode', isEqualTo: upper)
+            .limit(1)
+            .get();
 
     if (q.docs.isEmpty) return false;
 
@@ -99,7 +102,8 @@ class ClassCodeService {
 
   /// Live stream of all student documents whose classCode matches [classCode].
   static Stream<QuerySnapshot<Map<String, dynamic>>> watchStudents(
-      String classCode) {
+    String classCode,
+  ) {
     return _db
         .collection('users')
         .where('role', isEqualTo: 'student')
@@ -112,13 +116,14 @@ class ClassCodeService {
     String uid, {
     int limit = 20,
   }) async {
-    final snap = await _db
-        .collection('users')
-        .doc(uid)
-        .collection('progress')
-        .orderBy('timestamp', descending: true)
-        .limit(limit)
-        .get();
+    final snap =
+        await _db
+            .collection('users')
+            .doc(uid)
+            .collection('progress')
+            .orderBy('timestamp', descending: true)
+            .limit(limit)
+            .get();
 
     return snap.docs.map((d) => d.data()).toList();
   }
@@ -128,17 +133,21 @@ class ClassCodeService {
   static Future<StudentSummary> getStudentSummary(String uid) async {
     final records = await getStudentProgress(uid, limit: 100);
     if (records.isEmpty) {
-      return StudentSummary(totalActivities: 0, avgAccuracy: 0, levels: {});
+      return const StudentSummary(
+        totalActivities: 0,
+        avgAccuracy: 0,
+        levels: {},
+      );
     }
 
-    final accuracies = records
-        .map((r) => (r['accuracy'] as num?)?.toDouble() ?? 0.0)
-        .toList();
+    final accuracies =
+        records.map((r) => (r['accuracy'] as num?)?.toDouble() ?? 0.0).toList();
     final avg = accuracies.reduce((a, b) => a + b) / accuracies.length;
-    final levels = records
-        .map((r) => r['level'] as String? ?? '')
-        .where((l) => l.isNotEmpty)
-        .toSet();
+    final levels =
+        records
+            .map((r) => r['level'] as String? ?? '')
+            .where((l) => l.isNotEmpty)
+            .toSet();
 
     return StudentSummary(
       totalActivities: records.length,

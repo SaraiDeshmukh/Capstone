@@ -51,7 +51,7 @@ Future<void> logActivityProgress({
 /// Flushes any progress records that failed to write during a previous session.
 /// Should be called once after the user is authenticated (e.g. in UserSession.init).
 Future<void> flushPendingLogs() async {
-  final prefs  = await SharedPreferences.getInstance();
+  final prefs = await SharedPreferences.getInstance();
   final queued = prefs.getStringList(_kQueueKey) ?? [];
   if (queued.isEmpty) return;
 
@@ -62,10 +62,17 @@ Future<void> flushPendingLogs() async {
   for (final raw in queued) {
     try {
       final payload = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (payload['uid'] != uid) {
+        // Another learner's record on a shared device: keep it for them.
+        remaining.add(raw);
+        continue;
+      }
       final ok = await _writeWithRetry(uid, payload);
       if (!ok) remaining.add(raw);
     } catch (e) {
-      debugPrint('flushPendingLogs: could not parse queued entry, dropping. $e');
+      debugPrint(
+        'flushPendingLogs: could not parse queued entry, dropping. $e',
+      );
     }
   }
 
@@ -78,16 +85,16 @@ Future<void> flushPendingLogs() async {
 
 // ─── Internals ────────────────────────────────────────────────────────────────
 
-Future<bool> _writeWithRetry(
-  String uid,
-  Map<String, dynamic> payload,
-) async {
+Future<bool> _writeWithRetry(String uid, Map<String, dynamic> payload) async {
   for (int attempt = 1; attempt <= _kMaxRetries; attempt++) {
     try {
       // Convert the ISO timestamp back to a Firestore Timestamp.
-      final ts = payload['timestamp'] is String
-          ? Timestamp.fromDate(DateTime.parse(payload['timestamp'] as String))
-          : Timestamp.now();
+      final ts =
+          payload['timestamp'] is String
+              ? Timestamp.fromDate(
+                DateTime.parse(payload['timestamp'] as String),
+              )
+              : Timestamp.now();
 
       await FirebaseFirestore.instance
           .collection('users')
@@ -98,8 +105,9 @@ Future<bool> _writeWithRetry(
       return true; // ✓ written
     } catch (e) {
       debugPrint(
-          'logActivityProgress: attempt $attempt/$_kMaxRetries failed '
-          'for "${payload['activity']}". $e');
+        'logActivityProgress: attempt $attempt/$_kMaxRetries failed '
+        'for "${payload['activity']}". $e',
+      );
       if (attempt < _kMaxRetries) {
         // Exponential back-off: 500 ms, 1 000 ms, 2 000 ms …
         await Future.delayed(Duration(milliseconds: 500 * attempt));
@@ -111,7 +119,7 @@ Future<bool> _writeWithRetry(
 
 Future<void> _enqueue(Map<String, dynamic> payload) async {
   try {
-    final prefs  = await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
     final queued = prefs.getStringList(_kQueueKey) ?? [];
     queued.add(jsonEncode(payload));
     await prefs.setStringList(_kQueueKey, queued);

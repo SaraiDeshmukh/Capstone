@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#F5EFDD",
     "theme_color": "#F5EFDD",
-    "description": "A free, dyslexia-friendly reading app for children aged 5–11.",
+    "description": "A free, dyslexia-friendly reading app for children aged 5 to 10.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

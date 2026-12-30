@@ -1,980 +1,1282 @@
-/// ReadFlow Design System v3 — Neo-Brutalist Warm Cream
-/// ─────────────────────────────────────────────────────────────────────────────
-/// Warm cream palette, flat ink "pop" shadows, Fraunces display serif,
-/// dyslexia-friendly body font unchanged.
-/// ─────────────────────────────────────────────────────────────────────────────
+/// The look of ReadFlow in one place: colours, type sizes, and the building
+/// blocks every page is made of (cards, buttons, headers, progress bars).
+///
+/// Made for children aged 5 to 10, so three rules hold everywhere:
+///  * text is at least 16 px ([AppText.fine] is for grown-up pages only);
+///  * text colours have a contrast of at least 4.5 to 1 on every background;
+///  * anything you can tap is at least 48 px high.
 library;
 
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show TextInputFormatter, FilteringTextInputFormatter;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../local/dyslexia_settings.dart';
 
-export 'package:flutter/services.dart' show TextInputFormatter, FilteringTextInputFormatter;
+export 'package:flutter/services.dart'
+    show TextInputFormatter, FilteringTextInputFormatter;
 
-// ─── Colour Palette ───────────────────────────────────────────────────────────
+// ─── Colours ──────────────────────────────────────────────────────────────────
 
 class AppColors {
   AppColors._();
 
-  // ── Core warm-cream backgrounds ──────────────────────────────────────────
-  static const Color pageBg      = Color(0xFFF5EFDD); // warm cream
-  static const Color creamSoft   = Color(0xFFEEE4CB); // slightly deeper cream
-  static const Color surface     = Color(0xFFFCFAF2); // card near-white
-  static const Color surfaceWarm = Color(0xFFFCFAF2); // alias for card
-  static const Color surfaceCard = Color(0xFFFCFAF2); // alias for card
+  // Paper
+  static const Color pageBg = Color(0xFFF5EFDD);
+  static const Color creamSoft = Color(0xFFEEE4CB);
+  static const Color surface = Color(0xFFFCFAF2);
 
-  // ── Ink (borders, text, shadows) ─────────────────────────────────────────
-  static const Color ink         = Color(0xFF322C21); // warm near-black
-  static const Color inkSub      = Color(0xFF6B604A); // muted warm ink
-  static const Color inkMuted    = Color(0xFF9B8E74); // very muted
+  // Ink: borders, shadows and text
+  static const Color ink = Color(0xFF322C21);
+  static const Color inkSub = Color(0xFF5F5541);
+  static const Color inkMuted = Color(0xFF70644A);
 
-  // ── Borders ──────────────────────────────────────────────────────────────
-  static const Color border      = Color(0xFF322C21); // INK borders (dark!)
-  static const Color borderLight = Color(0xFFEEE4CB); // light fill only
+  // The main button colour
+  static const Color primary = Color(0xFFAD4720);
 
-  // ── Brand accent ─────────────────────────────────────────────────────────
-  static const Color primary       = Color(0xFFC45A33); // terracotta
-  static const Color primaryDark   = Color(0xFF9B3E1E); // terracotta shadow
-  static const Color primaryLight  = Color(0xFFF5E0D5); // terracotta tint
+  // Bright fills. Text on these is always [ink].
+  static const Color sun = Color(0xFFF2C33C);
+  static const Color leaf = Color(0xFF6CC48A);
+  static const Color sky = Color(0xFF7FBCDD);
+  static const Color salmon = Color(0xFFF2909E);
+  static const Color lilac = Color(0xFFBBAAF7);
+  static const Color orange = Color(0xFFF6A15B);
 
-  // ── Playful palette tokens ───────────────────────────────────────────────
-  static const Color sun           = Color(0xFFF2C33C); // warm yellow
-  static const Color sunFg         = Color(0xFF322C21);
-  static const Color berry         = Color(0xFFD24B3C); // coral-red
-  static const Color berryFg       = Color(0xFFFCFAF2);
-  static const Color berryDark     = Color(0xFFA83020); // berry shadow
-  static const Color leaf          = Color(0xFF5AB77A); // soft green
-  static const Color leafFg        = Color(0xFF322C21);
-  static const Color sky           = Color(0xFF78B0CF); // dusty sky blue
-  static const Color skyFg         = Color(0xFF322C21);
+  // Pale fills. Text on these is [ink], [inkSub] or a matching deep colour.
+  static const Color sunLight = Color(0xFFFFF1C2);
+  static const Color leafLight = Color(0xFFD9F1E1);
+  static const Color skyLight = Color(0xFFDAECF7);
+  static const Color salmonLight = Color(0xFFFCE0E5);
+  static const Color lilacLight = Color(0xFFE8E1FD);
+  static const Color orangeLight = Color(0xFFFDE6D2);
 
-  // ── rf* aliases (backward-compat) ────────────────────────────────────────
-  static const Color rfRed         = berry;
-  static const Color rfRedLight    = Color(0xFFFFECEB);
-  static const Color rfYellow      = sun;
-  static const Color rfYellowLight = Color(0xFFFFF9E0);
-  static const Color rfGreen       = leaf;
-  static const Color rfGreenLight  = Color(0xFFE3F7EC);
-  static const Color rfSalmon      = Color(0xFFE8667A);
-  static const Color rfSalmonLight = Color(0xFFFFECF0);
-  static const Color rfInk         = ink;
+  // Deep colours, dark enough for text and for white labels on top.
+  static const Color sunDeep = Color(0xFF855600);
+  static const Color leafDeep = Color(0xFF1B7340);
+  static const Color skyDeep = Color(0xFF1F6A8F);
+  static const Color salmonDeep = Color(0xFFB02B49);
+  static const Color lilacDeep = Color(0xFF5B41D6);
+  static const Color orangeDeep = Color(0xFFA9400A);
 
-  // ── Legacy gradient colors (kept for backward compat) ────────────────────
-  static const Color purple        = Color(0xFF8B72FF);
-  static const Color purpleDark    = Color(0xFF6C52E8);
-  static const Color purpleLight   = Color(0xFFEFEBFF);
-  static const Color purplePastel  = Color(0xFFC8BBFF);
-  static const Color purpleGlow    = Color(0xFFA898FF);
-  static const Color teal          = Color(0xFF00C9A7);
-  static const Color tealDark      = Color(0xFF00A889);
-  static const Color tealLight     = Color(0xFFD0FFF5);
-  static const Color coral         = Color(0xFFFF6B6B);
-  static const Color coralLight    = Color(0xFFFFEEEE);
-  static const Color amber         = Color(0xFFFFB830);
-  static const Color amberLight    = Color(0xFFFFF3D0);
-  static const Color lime          = Color(0xFF7ED321);
-  static const Color limeLight     = Color(0xFFEEFFD4);
-  static const Color gold          = Color(0xFFFFB830);
-  static const Color goldLight     = Color(0xFFFFF3D0);
-  static const Color streakOrange  = Color(0xFFFF7A2F);
-  static const Color pink          = Color(0xFFFF5FA0);
-  static const Color pinkLight     = Color(0xFFFFE8F3);
-
-  // ── Semantic ─────────────────────────────────────────────────────────────
-  static const Color success      = Color(0xFF2DD36F);
-  static const Color successLight = Color(0xFFDFFAEB);
-  static const Color error        = Color(0xFFFF4B55);
-  static const Color errorLight   = Color(0xFFFFECED);
-  static const Color warning      = Color(0xFFFFB830);
-  static const Color warningLight = Color(0xFFFFF3D0);
-
-  // Legacy page backgrounds
-  static const Color pageBg2      = Color(0xFFF7F7F7);
+  // Right, not yet, and problems
+  static const Color success = leafDeep;
+  static const Color successLight = leafLight;
+  static const Color notYet = orangeDeep;
+  static const Color notYetLight = orangeLight;
+  static const Color error = Color(0xFFB5372A);
+  static const Color errorLight = Color(0xFFFBE0DC);
 }
 
-// ─── Gradient Library ─────────────────────────────────────────────────────────
-
-class AppGradients {
-  AppGradients._();
-
-  static const LinearGradient purple = LinearGradient(
-    colors: [Color(0xFFA898FF), Color(0xFF8B72FF), Color(0xFF6C52E8)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient teal = LinearGradient(
-    colors: [Color(0xFF5EECD8), Color(0xFF00C9A7), Color(0xFF00A889)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient coral = LinearGradient(
-    colors: [Color(0xFFFF9A9A), Color(0xFFFF6B6B), Color(0xFFE84A4A)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient amber = LinearGradient(
-    colors: [Color(0xFFFFD770), Color(0xFFFFB830), Color(0xFFFF9500)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient sky = LinearGradient(
-    colors: [Color(0xFF89DFFF), Color(0xFF4EC9F8), Color(0xFF1FA7E8)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient pink = LinearGradient(
-    colors: [Color(0xFFFF8FC8), Color(0xFFFF5FA0), Color(0xFFE0397C)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient lime = LinearGradient(
-    colors: [Color(0xFFA8E63D), Color(0xFF7ED321), Color(0xFF5CA318)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient hero = LinearGradient(
-    colors: [Color(0xFFA898FF), Color(0xFF8B72FF), Color(0xFF6845E0)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient warmSurface = LinearGradient(
-    colors: [Color(0xFFFFFDF9), Color(0xFFF5F0E8)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-}
-
-// ─── Radius Scale ─────────────────────────────────────────────────────────────
+// ─── Corners and shadows ──────────────────────────────────────────────────────
 
 class AppRadius {
   AppRadius._();
-  static const double xs   =  8;
-  static const double sm   = 14;
-  static const double md   = 18;
-  static const double lg   = 24;
-  static const double xl   = 28;
-  static const double xl2  = 32;
-  static const double xl3  = 40;
-  static const double xxl  = 40;  // alias
+  static const double sm = 14;
+  static const double md = 18;
+  static const double lg = 24;
+  static const double xl = 32;
   static const double full = 999;
 }
 
-// ─── Shadow Scale ─────────────────────────────────────────────────────────────
-/// Neo-brutalist flat "pop" shadows: solid ink offset, zero blur.
-
+/// Flat ink shadows, like a paper cut-out standing off the page.
 class AppShadows {
   AppShadows._();
-
-  // ── Neo-brutalist pop shadows (primary) ──────────────────────────────────
   static const List<BoxShadow> pop = [
-    BoxShadow(
-      color: AppColors.ink,
-      offset: Offset(0, 4),
-      blurRadius: 0,
-    ),
+    BoxShadow(color: AppColors.ink, offset: Offset(0, 4)),
   ];
-
   static const List<BoxShadow> popLg = [
-    BoxShadow(
-      color: AppColors.ink,
-      offset: Offset(0, 6),
-      blurRadius: 0,
-    ),
-  ];
-
-  static const List<BoxShadow> popXl = [
-    BoxShadow(
-      color: AppColors.ink,
-      offset: Offset(0, 8),
-      blurRadius: 0,
-    ),
-  ];
-
-  static List<BoxShadow> popColor(Color c, {double dy = 6}) => [
-    BoxShadow(color: c, offset: Offset(0, dy), blurRadius: 0),
-  ];
-
-  // ── Legacy soft/float shadows (kept for backward compat) ─────────────────
-  static List<BoxShadow> get card => [
-    BoxShadow(color: const Color(0xFF322C21).withOpacity(0.12), blurRadius: 0, offset: const Offset(0, 6)),
-  ];
-
-  static List<BoxShadow> get soft => [
-    BoxShadow(color: const Color(0xFF322C21).withOpacity(0.08), blurRadius: 0, offset: const Offset(0, 4)),
-  ];
-
-  static List<BoxShadow> get float => [
-    BoxShadow(color: const Color(0xFF322C21).withOpacity(0.15), blurRadius: 0, offset: const Offset(0, 8)),
-  ];
-
-  static List<BoxShadow> glow(Color c) => [
-    BoxShadow(color: c.withOpacity(0.40), blurRadius: 24, spreadRadius: 0, offset: const Offset(0, 4)),
-    BoxShadow(color: c.withOpacity(0.20), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 8)),
-  ];
-
-  static List<BoxShadow> glowSoft(Color c) => [
-    BoxShadow(color: c.withOpacity(0.22), blurRadius: 18, spreadRadius: 0, offset: const Offset(0, 4)),
-  ];
-
-  static List<BoxShadow> get bottomNav => [
-    BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 24, offset: const Offset(0, -6)),
-    BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, -2)),
+    BoxShadow(color: AppColors.ink, offset: Offset(0, 6)),
   ];
 }
 
-// ─── Typography ───────────────────────────────────────────────────────────────
-/// Headings → Fraunces (display serif) in normal mode, unchanged in dyslexia mode.
-/// Body → unchanged from current (dyslexia settings respected as before).
+// ─── Type ─────────────────────────────────────────────────────────────────────
 
+/// Headings are Fraunces and body text is Nunito. With the dyslexia-friendly
+/// setting on, everything is Lexend with wider spacing.
 class AppText {
   AppText._();
 
+  /// Fetches the letters the app needs, so the first page is not drawn with
+  /// others and then jumps. Gives up after [patience]; the letters then appear
+  /// as soon as they arrive.
+  static Future<void> load({
+    Duration patience = const Duration(seconds: 4),
+  }) async {
+    head(20);
+    for (final w in [
+      FontWeight.w500,
+      FontWeight.w600,
+      FontWeight.w700,
+      FontWeight.w800,
+    ]) {
+      body(16, w: w);
+    }
+    try {
+      await GoogleFonts.pendingFonts().timeout(patience);
+    } catch (e) {
+      debugPrint('Fonts: $e');
+    }
+  }
+
   static TextStyle head(
     double size, {
-    Color color        = AppColors.ink,
-    FontWeight w       = FontWeight.w700,
+    Color color = AppColors.ink,
+    FontWeight w = FontWeight.w700,
     double? height,
-    double? letterSpacing,
-    bool italic        = false,
   }) {
-    final style = FontStyle.values[italic ? 1 : 0];
     if (DyslexiaSettings.enabled) {
-      // Keep dyslexia-friendly font for dyslexia mode — no change
       return GoogleFonts.lexend(
-        fontSize: size, fontWeight: w, color: color,
-        fontStyle: style,
-        letterSpacing: letterSpacing ?? 0.15, height: height ?? 1.3,
+        fontSize: size,
+        fontWeight: w,
+        color: color,
+        letterSpacing: 0.15,
+        height: height ?? 1.3,
       );
     }
-    // Normal mode → Fraunces display serif
     return GoogleFonts.fraunces(
-      fontSize: size, fontWeight: w, color: color,
-      fontStyle: style,
-      letterSpacing: letterSpacing ?? -0.02 * size,
-      height: height ?? 1.1,
+      fontSize: size,
+      fontWeight: w,
+      color: color,
+      letterSpacing: -0.015 * size,
+      height: height ?? 1.15,
     );
   }
 
+  /// Text for children. Never smaller than 16 px.
   static TextStyle body(
     double size, {
-    Color color  = AppColors.ink,
-    FontWeight w = FontWeight.w400,
+    Color color = AppColors.ink,
+    FontWeight w = FontWeight.w500,
     double? height,
-  }) {
-    // Dyslexia mode → Lexend (wide letter-spacing, open forms)
+  }) => _plain(math.max(size, 16), color, w, height);
+
+  /// Small print for grown-up pages and chart labels. Never smaller than 13 px.
+  static TextStyle fine(
+    double size, {
+    Color color = AppColors.inkSub,
+    FontWeight w = FontWeight.w600,
+    double? height,
+  }) => _plain(math.max(size, 13), color, w, height ?? 1.4);
+
+  static TextStyle _plain(
+    double size,
+    Color color,
+    FontWeight w,
+    double? height,
+  ) {
     if (DyslexiaSettings.enabled) {
       return GoogleFonts.lexend(
-        fontSize: size, fontWeight: w, color: color,
-        letterSpacing: 0.5, height: height ?? 1.7,
+        fontSize: size,
+        fontWeight: w == FontWeight.w500 ? FontWeight.w400 : w,
+        color: color,
+        letterSpacing: 0.4,
+        height: height ?? 1.6,
       );
     }
-    // Normal mode → Nunito (rounded, friendly, easy to read for kids)
     return GoogleFonts.nunito(
-      fontSize: size, fontWeight: w, color: color,
-      letterSpacing: 0.1, height: height ?? 1.55,
+      fontSize: size,
+      fontWeight: w,
+      color: color,
+      letterSpacing: 0.1,
+      height: height ?? 1.45,
     );
   }
 
-  static TextStyle passage(double size) {
+  /// Text to be read as practice: bigger, with more air between the lines.
+  static TextStyle passage(double size, {FontWeight w = FontWeight.w600}) {
     if (DyslexiaSettings.enabled) {
       return GoogleFonts.lexend(
-        fontSize: 19, fontWeight: FontWeight.w500, color: AppColors.ink,
-        letterSpacing: 0.6, height: 1.8, wordSpacing: 6,
+        fontSize: size,
+        fontWeight: FontWeight.w400,
+        color: AppColors.ink,
+        letterSpacing: 0.6,
+        height: 1.8,
+        wordSpacing: 5,
       );
     }
-    // Normal mode → Nunito for passage reading
     return GoogleFonts.nunito(
-      fontSize: size, fontWeight: FontWeight.w500, color: AppColors.ink,
-      letterSpacing: 0.15, height: 1.75, wordSpacing: 3,
+      fontSize: size,
+      fontWeight: w,
+      color: AppColors.ink,
+      letterSpacing: 0.15,
+      height: 1.6,
+      wordSpacing: 2,
     );
   }
 }
 
-// ─── Dot-Grid Background ──────────────────────────────────────────────────────
+// ─── Page layout ──────────────────────────────────────────────────────────────
 
-class DotGridPainter extends CustomPainter {
-  const DotGridPainter({this.color = const Color(0x0D322C21), this.spacing = 22});
-  final Color  color;
-  final double spacing;
-
+class _DotGridPainter extends CustomPainter {
+  const _DotGridPainter();
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    for (double x = 0; x < size.width; x += spacing) {
-      for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.0, paint);
+    final paint = Paint()..color = const Color(0x0D322C21);
+    for (double x = 0; x < size.width; x += 22) {
+      for (double y = 0; y < size.height; y += 22) {
+        canvas.drawCircle(Offset(x, y), 1, paint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(DotGridPainter old) =>
-      old.color != color || old.spacing != spacing;
+  bool shouldRepaint(_DotGridPainter old) => false;
 }
 
-/// Wraps a child in the warm cream dot-grid background.
+/// The cream, dotted paper behind every page.
 class DotGridBackground extends StatelessWidget {
-  const DotGridBackground({required this.child, super.key});
+  const DotGridBackground({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.pageBg,
-      child: CustomPaint(
-        painter: const DotGridPainter(),
-        child: child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.pageBg,
+    child: CustomPaint(painter: const _DotGridPainter(), child: child),
+  );
 }
 
-// ─── Dyslexia Reading Width ───────────────────────────────────────────────────
-
-class DyslexiaReadingWidth extends StatelessWidget {
-  const DyslexiaReadingWidth({required this.child, super.key});
+/// Keeps content in a comfortable column instead of stretching it across a
+/// laptop screen.
+class PageWidth extends StatelessWidget {
+  const PageWidth({super.key, required this.child, this.max = 720});
   final Widget child;
+  final double max;
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<DyslexiaSettings>(
-      builder: (_, settings, __) {
-        if (!settings.dyslexiaMode) return child;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: child,
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: max),
+      child: child,
+    ),
+  );
+}
+
+/// A scrolling page: dotted paper, a centred column and even side margins.
+class PageScroll extends StatelessWidget {
+  const PageScroll({
+    super.key,
+    required this.children,
+    this.max = 720,
+    this.bottomSpace = 40,
+    this.topSpace = 20,
+    this.controller,
+  });
+  final List<Widget> children;
+  final double max;
+  final double topSpace;
+  final double bottomSpace;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) => DotGridBackground(
+    child: SizedBox.expand(
+      child: SingleChildScrollView(
+        controller: controller,
+        padding: EdgeInsets.fromLTRB(16, topSpace, 16, bottomSpace),
+        child: PageWidth(
+          max: max,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
           ),
-        );
-      },
+        ),
+      ),
+    ),
+  );
+}
+
+/// Narrows long lines while the dyslexia-friendly setting is on. The text
+/// starts at the top of the page, not in the middle of it.
+class DyslexiaReadingWidth extends StatelessWidget {
+  const DyslexiaReadingWidth({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Consumer<DyslexiaSettings>(
+    builder:
+        (_, settings, __) =>
+            settings.dyslexiaMode ? PageWidth(max: 560, child: child) : child,
+  );
+}
+
+// ─── Things you can press ─────────────────────────────────────────────────────
+
+/// Puts the phone's keyboard away, so a message below a text box can be seen.
+void closeKeyboard() {
+  final focus = FocusManager.instance.primaryFocus;
+  final typing =
+      focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+  if (typing) focus!.unfocus();
+}
+
+/// Adds everything a button needs to any drawing: a press effect, the hand
+/// cursor, the keyboard, and a name for screen readers.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.onTap,
+    required this.builder,
+    this.label,
+    this.selected,
+  });
+  final VoidCallback? onTap;
+  final Widget Function(BuildContext context, bool pressed) builder;
+
+  /// Read by screen readers instead of the content.
+  final String? label;
+  final bool? selected;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+  bool _focused = false;
+
+  void _tap() {
+    closeKeyboard();
+    widget.onTap?.call();
+  }
+
+  void _set(bool down) {
+    if (mounted && down != _down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      selected: widget.selected,
+      label: widget.label,
+      excludeSemantics: widget.label != null,
+      onTap: on ? _tap : null,
+      child: FocusableActionDetector(
+        enabled: on,
+        mouseCursor: on ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowFocusHighlight: (f) => setState(() => _focused = f),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _tap(),
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: on ? (_) => _set(true) : null,
+          onTapCancel: on ? () => _set(false) : null,
+          onTapUp: on ? (_) => _set(false) : null,
+          onTap: on ? _tap : null,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border:
+                  _focused
+                      ? Border.all(color: AppColors.lilacDeep, width: 3)
+                      : null,
+            ),
+            child: widget.builder(context, _down),
+          ),
+        ),
+      ),
     );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// REUSABLE MICRO-WIDGETS
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Neo-brutalist chip — ink border + cream-soft fill.
-class AppChip extends StatelessWidget {
-  const AppChip(
-    this.label, {
+/// A box with an ink outline and a flat shadow. [pressed] pushes it down.
+class PopBox extends StatelessWidget {
+  const PopBox({
     super.key,
-    this.emoji,
-    this.bg    = AppColors.creamSoft,
-    this.color = AppColors.ink,
+    required this.child,
+    this.color = AppColors.surface,
+    this.radius = AppRadius.lg,
+    this.padding = const EdgeInsets.all(18),
+    this.depth = 4,
+    this.pressed = false,
+    this.borderColor = AppColors.ink,
+    this.borderWidth = 2,
+    this.minHeight = 0,
+    this.width,
   });
-  final String  label;
-  final String? emoji;
-  final Color   bg;
-  final Color   color;
+  final Widget child;
+  final Color color;
+  final double radius;
+  final EdgeInsets padding;
+  final double depth;
+  final bool pressed;
+  final Color borderColor;
+  final double borderWidth;
+  final double minHeight;
+  final double? width;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+  Widget build(BuildContext context) => Padding(
+    // Room for the shadow, so boxes never overlap what is below them.
+    padding: EdgeInsets.only(bottom: depth),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 80),
+      transform: Matrix4.translationValues(0, pressed ? depth : 0, 0),
+      width: width,
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: padding,
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: AppColors.ink, width: 2),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (emoji != null) ...[
-          Text(emoji!, style: const TextStyle(fontSize: 13)),
-          const SizedBox(width: 5),
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor, width: borderWidth),
+        boxShadow: [
+          if (depth > 0 && !pressed)
+            BoxShadow(color: borderColor, offset: Offset(0, depth)),
         ],
-        Text(label, style: AppText.body(13, color: color, w: FontWeight.w600)),
-      ]),
-    );
-  }
-}
-
-/// Rounded pill tag — level badge, category label, etc.
-class AppPill extends StatelessWidget {
-  const AppPill(
-    this.label, {
-    super.key,
-    this.bg   = AppColors.purpleLight,
-    this.fg   = AppColors.purple,
-    this.icon,
-  });
-  final String  label;
-  final Color   bg, fg;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.full)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
-        Text(label, style: AppText.head(12, color: fg)),
-      ]),
-    );
-  }
-}
-
-/// Icon inside a rounded-square container.
-class AppIconBox extends StatelessWidget {
-  const AppIconBox(
-    this.icon, {
-    super.key,
-    this.color   = AppColors.primary,
-    this.size    = 20,
-    this.padding = 10,
-  });
-  final IconData icon;
-  final Color  color;
-  final double size, padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.13),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Icon(icon, color: color, size: size),
-    );
-  }
+      child: child,
+    ),
+  );
 }
 
-/// Neo-brutalist card — ink 2px border + pop shadow + warm surface.
+/// Cards side by side that are all equally wide and equally tall.
+///
+/// An IntrinsicHeight would do the same with less code, but it keeps measuring
+/// text with the old letters when a font arrives late (a bug in Flutter), and
+/// then the last line of a card is cut off.
+class EqualRow extends MultiChildRenderObjectWidget {
+  const EqualRow({super.key, this.gap = 12, required super.children});
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderEqualRow(gap);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderEqualRow).gap = gap;
+}
+
+class _EqualRowData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEqualRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EqualRowData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EqualRowData> {
+  _RenderEqualRow(this._gap);
+
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualRowData) child.parentData = _EqualRowData();
+  }
+
+  @override
+  void performLayout() {
+    if (childCount == 0) {
+      size = constraints.smallest;
+      return;
+    }
+    final width = (constraints.maxWidth - _gap * (childCount - 1)) / childCount;
+    final cards = getChildrenAsList();
+    var height = 0.0;
+    for (final card in cards) {
+      card.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      height = math.max(height, card.size.height);
+    }
+    for (final (i, card) in cards.indexed) {
+      // Only a lowest height, so that a card can still tell the row when its
+      // text grows.
+      card.layout(
+        BoxConstraints(minWidth: width, maxWidth: width, minHeight: height),
+        parentUsesSize: true,
+      );
+      (card.parentData! as _EqualRowData).offset = Offset(
+        i * (width + _gap),
+        0,
+      );
+    }
+    size = constraints.constrain(Size(constraints.maxWidth, height));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+}
+
+/// A full-width card. Give it [onTap] to make the whole card a button.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding    = const EdgeInsets.all(20),
-    this.color      = AppColors.surface,
-    this.borderColor,
-    this.useSoftShadow = false,
-    this.radius,
+    this.color = AppColors.surface,
+    this.padding = const EdgeInsets.all(18),
+    this.onTap,
+    this.label,
+    this.radius = AppRadius.lg,
   });
-  final Widget     child;
+  final Widget child;
+  final Color color;
   final EdgeInsets padding;
-  final Color      color;
-  final Color?     borderColor;
-  final bool       useSoftShadow;
-  final double?    radius;
+  final VoidCallback? onTap;
+  final String? label;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    Widget box(bool pressed) => PopBox(
+      color: color,
       padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(radius ?? AppRadius.xl2),
-        border: Border.all(color: borderColor ?? AppColors.ink, width: 2),
-        boxShadow: useSoftShadow ? AppShadows.soft : AppShadows.popLg,
-      ),
+      radius: radius,
+      pressed: pressed,
+      width: double.infinity,
       child: child,
     );
+    if (onTap == null) return box(false);
+    return Pressable(onTap: onTap, label: label, builder: (_, p) => box(p));
   }
 }
 
-/// Full-width primary button — terracotta fill + flat offset shadow (presses on tap).
-class AppPrimaryBtn extends StatefulWidget {
-  const AppPrimaryBtn({
+/// The main button. With [onTap] null it is greyed out.
+class AppButton extends StatelessWidget {
+  const AppButton(
+    this.text, {
     super.key,
-    required this.label,
     required this.onTap,
     this.icon,
-    this.color    = AppColors.primary,
-    this.loading  = false,
-    this.gradient,
-  });
-  final String    label;
-  final VoidCallback onTap;
-  final IconData? icon;
-  final Color     color;
-  final bool      loading;
-  final Gradient? gradient; // ignored in v3 — kept for API compat
+    this.color = AppColors.primary,
+    this.loading = false,
+    this.big = false,
+    this.expand = true,
+  }) : _outline = false;
 
-  @override
-  State<AppPrimaryBtn> createState() => _AppPrimaryBtnState();
-}
-
-class _AppPrimaryBtnState extends State<AppPrimaryBtn> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    // Shadow color: slightly darker than button
-    final shadowColor = Color.lerp(widget.color, Colors.black, 0.28)!;
-
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) { setState(() => _pressed = false); widget.onTap(); },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 80),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, _pressed ? 4 : 0, 0),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: widget.loading ? widget.color.withOpacity(0.5) : widget.color,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.ink, width: 2),
-          boxShadow: widget.loading || _pressed
-              ? null
-              : [BoxShadow(color: shadowColor, offset: const Offset(0, 8), blurRadius: 0)],
-        ),
-        child: widget.loading
-            ? const Center(child: SizedBox(width: 22, height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)))
-            : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 20, color: Colors.white),
-                  const SizedBox(width: 8),
-                ],
-                Text(widget.label, style: AppText.head(16, color: Colors.white)),
-              ]),
-      ),
-    );
-  }
-}
-
-/// Full-width ghost/outline button — card bg + ink border + pop shadow.
-class AppOutlineBtn extends StatefulWidget {
-  const AppOutlineBtn({
+  /// The quieter, paper-coloured button.
+  const AppButton.outline(
+    this.text, {
     super.key,
-    required this.label,
     required this.onTap,
     this.icon,
-    this.color = AppColors.ink,
-  });
-  final String    label;
-  final VoidCallback onTap;
+    this.big = false,
+    this.expand = true,
+  }) : color = AppColors.surface,
+       loading = false,
+       _outline = true;
+
+  final String text;
+  final VoidCallback? onTap;
   final IconData? icon;
-  final Color     color;
-
-  @override
-  State<AppOutlineBtn> createState() => _AppOutlineBtnState();
-}
-
-class _AppOutlineBtnState extends State<AppOutlineBtn> {
-  bool _pressed = false;
+  final Color color;
+  final bool loading;
+  final bool big;
+  final bool expand;
+  final bool _outline;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) { setState(() => _pressed = false); widget.onTap(); },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 80),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, _pressed ? 4 : 0, 0),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.ink, width: 2),
-          boxShadow: _pressed
-              ? null
-              : AppShadows.pop,
-        ),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (widget.icon != null) ...[
-            Icon(widget.icon, size: 18, color: widget.color),
-            const SizedBox(width: 7),
-          ],
-          Text(widget.label, style: AppText.head(16, color: widget.color)),
-        ]),
-      ),
-    );
-  }
-}
-
-/// Styled input field — consistent across all auth + form screens.
-class AppTextField extends StatelessWidget {
-  const AppTextField({
-    super.key,
-    required this.controller,
-    required this.hint,
-    this.icon,
-    this.obscure    = false,
-    this.keyboardType,
-    this.maxLength,
-    this.inputFormatters,
-    this.onChanged,
-    this.suffixIcon,
-  });
-  final TextEditingController controller;
-  final String    hint;
-  final IconData? icon;
-  final bool      obscure;
-  final TextInputType? keyboardType;
-  final int?      maxLength;
-  final List<TextInputFormatter>? inputFormatters;
-  final ValueChanged<String>? onChanged;
-  final Widget?   suffixIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller:      controller,
-      obscureText:     obscure,
-      keyboardType:    keyboardType,
-      maxLength:       maxLength,
-      inputFormatters: inputFormatters,
-      onChanged:       onChanged,
-      style: AppText.body(15),
-      decoration: InputDecoration(
-        hintText:     hint,
-        hintStyle:    AppText.body(15, color: AppColors.inkMuted),
-        counterText:  '',
-        filled:       true,
-        fillColor:    AppColors.creamSoft,
-        prefixIcon:   icon != null ? Icon(icon, color: AppColors.inkMuted, size: 20) : null,
-        suffixIcon:   suffixIcon,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.border, width: 2),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Wave Clip ────────────────────────────────────────────────────────────────
-
-class _BottomWaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    path.lineTo(0, size.height - 28);
-    path.quadraticBezierTo(size.width * 0.25, size.height, size.width * 0.5, size.height - 16);
-    path.quadraticBezierTo(size.width * 0.75, size.height - 32, size.width, size.height - 10);
-    path.lineTo(size.width, 0);
-    path.close();
-    return path;
-  }
-  @override bool shouldReclip(covariant CustomClipper<Path> old) => false;
-}
-
-// ─── App Bar ──────────────────────────────────────────────────────────────────
-
-/// Shared AppBar — warm cream background, ink border bottom, Fraunces title.
-class AppBarWidget extends StatelessWidget implements PreferredSizeWidget {
-  const AppBarWidget({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.actions,
-    this.showBack    = true,
-    this.useGradient = false, // kept for compat; ignored in v3
-  });
-  final String  title;
-  final String? subtitle;
-  final List<Widget>? actions;
-  final bool showBack;
-  final bool useGradient;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 2);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: AppColors.pageBg,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      automaticallyImplyLeading: false,
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(height: 1, color: AppColors.ink),
-      ),
-      leading: showBack
-          ? Padding(
-              padding: const EdgeInsets.only(left: 12),
-              child: GestureDetector(
-                onTap: () => Navigator.maybePop(context),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(color: AppColors.ink, width: 2),
-                    boxShadow: AppShadows.pop,
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.arrow_back_ios_new, size: 13, color: AppColors.ink),
-                    const SizedBox(width: 2),
-                    Text('Back', style: AppText.body(12, color: AppColors.ink, w: FontWeight.w600)),
-                  ]),
-                ),
-              ),
-            )
-          : null,
-      title: Column(children: [
-        Text(title, style: AppText.head(18, color: AppColors.ink)),
-        if (subtitle != null)
-          Text(subtitle!, style: AppText.body(12, color: AppColors.inkSub)),
-      ]),
-      centerTitle: true,
-      actions: actions,
-    );
-  }
-}
-
-/// Warm cream page-level header — ink border bottom, Fraunces title, ink back pill.
-class RfPageHeader extends StatelessWidget {
-  const RfPageHeader({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.bottom,
-    this.showBack       = true,
-    this.onBack,
-    this.backgroundColor = AppColors.pageBg,
-  });
-  final String   title;
-  final String?  subtitle;
-  final Widget?  trailing;
-  final Widget?  bottom;
-  final bool     showBack;
-  final VoidCallback? onBack;
-  final Color    backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: backgroundColor,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(children: [
-                // Back pill
-                if (showBack)
-                  GestureDetector(
-                    onTap: onBack ?? () => Navigator.maybePop(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(color: AppColors.ink, width: 2),
-                        boxShadow: AppShadows.pop,
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.arrow_back_ios_new, size: 12, color: AppColors.ink),
-                        const SizedBox(width: 4),
-                        Text('Back', style: AppText.body(12, color: AppColors.ink, w: FontWeight.w600)),
-                      ]),
-                    ),
-                  )
-                else
-                  const SizedBox(width: 80),
-                // Title
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(title,
-                            style: AppText.head(19, color: AppColors.ink),
-                            textAlign: TextAlign.center),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(subtitle!,
-                              style: AppText.body(12, color: AppColors.inkSub),
-                              textAlign: TextAlign.center),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                // Trailing
-                if (trailing != null) trailing! else const SizedBox(width: 80),
-              ]),
+    final off = onTap == null && !loading;
+    final dark = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+    final fg =
+        off
+            ? AppColors.inkMuted
+            : (_outline || !dark ? AppColors.ink : Colors.white);
+    final size = big ? 21.0 : 18.0;
+    return Pressable(
+      onTap: loading ? null : onTap,
+      label: text,
+      builder:
+          (_, pressed) => PopBox(
+            color: off ? AppColors.creamSoft : color,
+            borderColor: off ? AppColors.inkMuted : AppColors.ink,
+            depth: off ? 0 : 4,
+            pressed: pressed,
+            radius: AppRadius.md,
+            minHeight: big ? 62 : 54,
+            width: expand ? double.infinity : null,
+            padding: EdgeInsets.symmetric(
+              horizontal: big ? 18 : 12,
+              vertical: big ? 14 : 11,
             ),
-            if (bottom != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: bottom!,
-              ),
-            Container(height: 2, color: AppColors.ink),
-          ],
-        ),
-      ),
+            child: Center(
+              widthFactor: expand ? null : 1,
+              heightFactor: 1,
+              child:
+                  loading
+                      ? SizedBox(
+                        width: 26,
+                        height: 26,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: fg,
+                        ),
+                      )
+                      : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (icon != null) ...[
+                            Icon(icon, size: size + 4, color: fg),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            // One long word shrinks a little; it never breaks in two.
+                            child:
+                                text.contains(' ')
+                                    ? Text(
+                                      text,
+                                      textAlign: TextAlign.center,
+                                      style: AppText.head(size, color: fg),
+                                    )
+                                    : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        text,
+                                        style: AppText.head(size, color: fg),
+                                      ),
+                                    ),
+                          ),
+                        ],
+                      ),
+            ),
+          ),
     );
   }
 }
 
-/// Full-bleed gradient page header with wave clip — kept for legacy screens.
-class AppPageHeader extends StatelessWidget {
-  const AppPageHeader({
+/// A round button with only an icon. Always give it a [label].
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton(
+    this.icon, {
     super.key,
-    required this.title,
-    this.subtitle,
-    this.leading,
-    this.trailing,
-    this.bottom,
-    this.gradient = AppGradients.hero,
+    required this.onTap,
+    required this.label,
+    this.size = 48,
+    this.color = AppColors.surface,
+    this.iconColor = AppColors.ink,
   });
-  final String   title;
-  final String?  subtitle;
-  final Widget?  leading;
-  final Widget?  trailing;
-  final Widget?  bottom;
-  final Gradient gradient;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String label;
+  final double size;
+  final Color color;
+  final Color iconColor;
 
   @override
-  Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: _BottomWaveClipper(),
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(gradient: gradient),
-        child: SafeArea(
-          bottom: false,
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    excludeFromSemantics: true,
+    // Sits clear of the button, so it never gets between the mouse and the
+    // page when someone scrolls.
+    verticalOffset: size / 2 + 8,
+    waitDuration: const Duration(milliseconds: 400),
+    child: Pressable(
+      onTap: onTap,
+      label: label,
+      builder:
+          (_, pressed) => PopBox(
+            color: color,
+            radius: AppRadius.full,
+            padding: EdgeInsets.zero,
+            depth: 3,
+            pressed: pressed,
+            width: size,
+            minHeight: size,
+            child: SizedBox(
+              height: size - 4,
+              child: Icon(icon, size: size * 0.52, color: iconColor),
+            ),
+          ),
+    ),
+  );
+}
+
+/// A small text button, such as "Forgot your password?".
+class AppTextButton extends StatelessWidget {
+  const AppTextButton(this.text, {super.key, required this.onTap, this.icon});
+  final String text;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: onTap,
+    label: text,
+    builder:
+        (_, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 10, 20, bottom != null ? 28 : 40),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                if (leading != null) leading!
-                else GestureDetector(
-                  onTap: () => Navigator.maybePop(context),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 20, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: AppText.body(
+                      16,
+                      color: AppColors.primary,
+                      w: FontWeight.w800,
+                    ).copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.primary,
                     ),
-                    child: const Icon(Icons.arrow_back_ios_new, size: 16, color: Colors.white),
                   ),
                 ),
-                const Spacer(),
-                if (trailing != null) trailing!,
-              ]),
-              const SizedBox(height: 18),
-              Text(title, style: AppText.head(26, color: Colors.white)),
-              if (subtitle != null) ...[
-                const SizedBox(height: 5),
-                Text(subtitle!, style: AppText.body(14, color: Colors.white.withOpacity(0.80))),
               ],
-              if (bottom != null) ...[
-                const SizedBox(height: 18),
-                bottom!,
-              ],
-            ]),
+            ),
+          ),
+        ),
+  );
+}
+
+// ─── Page header ──────────────────────────────────────────────────────────────
+
+/// The bar at the top of every page except inside an activity.
+class PageHeader extends StatelessWidget implements PreferredSizeWidget {
+  const PageHeader(
+    this.title, {
+    super.key,
+    this.showBack = true,
+    this.onBack,
+    this.trailing,
+  });
+  final String title;
+  final bool showBack;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(70);
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.pageBg,
+    shape: const Border(bottom: BorderSide(color: AppColors.ink, width: 2)),
+    child: SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: 68,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 52,
+                child:
+                    showBack
+                        ? RoundIconButton(
+                          Icons.arrow_back_rounded,
+                          label: 'Go back',
+                          onTap: onBack ?? () => Navigator.maybePop(context),
+                        )
+                        : null,
+              ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(title, style: AppText.head(22)),
+                  ),
+                ),
+              ),
+              trailing ?? const SizedBox(width: 52),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-// ─── Gamified XP / Progress Bar ───────────────────────────────────────────────
+/// A heading inside a page.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.note, this.trailing});
+  final String text;
+  final String? note;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(text, style: AppText.head(23)),
+              ),
+              if (note != null) ...[
+                const SizedBox(height: 2),
+                Text(note!, style: AppText.body(16, color: AppColors.inkSub)),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    ),
+  );
+}
+
+// ─── Small pieces ─────────────────────────────────────────────────────────────
+
+/// A small label with an ink outline.
+class AppTag extends StatelessWidget {
+  const AppTag(
+    this.text, {
+    super.key,
+    this.color = AppColors.creamSoft,
+    this.icon,
+    this.size = 16,
+  });
+  final String text;
+  final Color color;
+  final IconData? icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      border: Border.all(color: AppColors.ink, width: 2),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: size + 2, color: AppColors.ink),
+          const SizedBox(width: 5),
+        ],
+        Flexible(
+          child: Text(
+            text,
+            style: AppText.fine(size, color: AppColors.ink, w: FontWeight.w800),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 class AppProgressBar extends StatelessWidget {
   const AppProgressBar({
     super.key,
     required this.fraction,
-    this.color    = AppColors.leaf,
-    this.bgColor  = AppColors.creamSoft,
-    this.height   = 12.0,
-    this.showGlow = false,
+    this.color = AppColors.leaf,
+    this.height = 16,
   });
   final double fraction;
-  final Color  color;
-  final Color  bgColor;
+  final Color color;
   final double height;
-  final bool   showGlow;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    value: '${(fraction.clamp(0.0, 1.0) * 100).round()}%',
+    child: Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(height),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedFractionallySizedBox(
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOutCubic,
+            widthFactor: fraction.clamp(0.0, 1.0),
+            heightFactor: 1,
+            child: ColoredBox(color: color),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A message with an icon: a problem, a tip or good news.
+class NoteBox extends StatelessWidget {
+  const NoteBox(
+    this.text, {
+    super.key,
+    this.icon = Icons.info_outline_rounded,
+    this.color = AppColors.sunLight,
+    this.title,
+    this.fine = false,
+  });
+  const NoteBox.problem(this.text, {super.key, this.title, this.fine = false})
+    : icon = Icons.error_outline_rounded,
+      color = AppColors.errorLight;
+
+  final String text;
+  final String? title;
+  final IconData icon;
+  final Color color;
+  final bool fine;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 24, color: AppColors.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(title!, style: AppText.head(18)),
+                  const SizedBox(height: 3),
+                ],
+                Text(
+                  text,
+                  style:
+                      fine
+                          ? AppText.fine(15, color: AppColors.ink)
+                          : AppText.body(16),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One, two or three stars out of three.
+class StarRow extends StatelessWidget {
+  const StarRow({
+    super.key,
+    required this.stars,
+    this.size = 56,
+    this.color = AppColors.sun,
+  });
+  final int stars;
+  final double size;
+
+  /// The colour of a star that was won. Must stand out from the card behind.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$stars out of 3 stars',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Padding(
+            padding: EdgeInsets.fromLTRB(2, i == 1 ? 0 : size * 0.18, 2, 0),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(Icons.star_rounded, size: size, color: AppColors.ink),
+                Icon(
+                  Icons.star_rounded,
+                  size: size * 0.78,
+                  color: i < stars ? color : AppColors.creamSoft,
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+// ─── Forms ────────────────────────────────────────────────────────────────────
+
+/// A text box with its name above it, so the name never disappears while
+/// typing.
+class AppTextField extends StatelessWidget {
+  const AppTextField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.hint,
+    this.icon,
+    this.obscure = false,
+    this.keyboardType,
+    this.maxLength,
+    this.inputFormatters,
+    this.onChanged,
+    this.onSubmitted,
+    this.suffixIcon,
+    this.error,
+    this.autofillHints,
+    this.autofocus = false,
+    this.textAlign = TextAlign.start,
+    this.capitalization = TextCapitalization.none,
+  });
+  final TextEditingController controller;
+  final String label;
+  final String? hint;
+  final String? error;
+  final IconData? icon;
+  final bool obscure;
+  final TextInputType? keyboardType;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffixIcon;
+  final Iterable<String>? autofillHints;
+  final bool autofocus;
+  final TextAlign textAlign;
+  final TextCapitalization capitalization;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (_, constraints) {
-      final w      = constraints.maxWidth;
-      final filled = w * fraction.clamp(0.0, 1.0);
-      return Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(height),
-          border: Border.all(color: AppColors.ink.withOpacity(0.15), width: 1),
+    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Text(label, style: AppText.body(16, w: FontWeight.w800)),
         ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeOutCubic,
-            width: filled,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(height),
+        const SizedBox(height: 6),
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            obscureText: obscure,
+            keyboardType: keyboardType,
+            maxLength: maxLength,
+            inputFormatters: inputFormatters,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            autofillHints: autofillHints,
+            autofocus: autofocus,
+            textAlign: textAlign,
+            textCapitalization: capitalization,
+            autocorrect: false,
+            style: AppText.body(18, w: FontWeight.w700),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: AppText.body(17, color: AppColors.inkMuted),
+              counterText: '',
+              filled: true,
+              fillColor: AppColors.surface,
+              prefixIcon:
+                  icon != null
+                      ? Icon(icon, color: AppColors.inkSub, size: 22)
+                      : null,
+              suffixIcon: suffixIcon,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15,
+              ),
+              enabledBorder: border(
+                error == null ? AppColors.ink : AppColors.error,
+                2,
+              ),
+              focusedBorder: border(AppColors.lilacDeep, 3),
+              border: border(AppColors.ink, 2),
             ),
           ),
         ),
-      );
-    });
+        if (error != null) ...[
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 20,
+                  color: AppColors.error,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    error!,
+                    style: AppText.body(
+                      16,
+                      color: AppColors.error,
+                      w: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }
 
-/// Small stat badge — XP count, streak count, etc.
-class AppStatBadge extends StatelessWidget {
-  const AppStatBadge({
+/// An on/off setting. The whole row can be tapped.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({
     super.key,
+    required this.title,
     required this.value,
-    required this.label,
-    required this.icon,
-    this.color = AppColors.primary,
-    this.bg,
+    required this.onChanged,
+    this.note,
+    this.icon,
   });
-  final String  value;
-  final String  label;
-  final IconData icon;
-  final Color   color;
-  final Color?  bg;
+  final String title;
+  final String? note;
+  final IconData? icon;
+  final bool value;
+  final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: bg ?? color.withOpacity(0.10),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.ink, width: 2),
-        boxShadow: AppShadows.pop,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 26, color: AppColors.ink),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.body(17, w: FontWeight.w800)),
+                  if (note != null)
+                    Text(
+                      note!,
+                      style: AppText.body(16, color: AppColors.inkSub),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeColor: Colors.white,
+              activeTrackColor: AppColors.leafDeep,
+              inactiveThumbColor: AppColors.ink,
+              inactiveTrackColor: AppColors.creamSoft,
+              trackOutlineColor: WidgetStateProperty.all(AppColors.ink),
+            ),
+          ],
+        ),
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 20, color: color),
-        const SizedBox(height: 4),
-        Text(value, style: AppText.head(16, color: color)),
-        Text(label, style: AppText.body(10, color: color.withOpacity(0.75))),
-      ]),
+    ),
+  );
+}
+
+/// Asks before stopping or leaving something. Returns true for [yes]. The big
+/// button is the safe one, because that is the one children tap first.
+Future<bool> askYesNo(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String yes,
+  required String no,
+}) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder:
+        (context) => AppDialog(
+          title: title,
+          children: [
+            Text(message, style: AppText.body(17)),
+            const SizedBox(height: 20),
+            AppButton(no, onTap: () => Navigator.pop(context, false)),
+            const SizedBox(height: 10),
+            AppButton.outline(yes, onTap: () => Navigator.pop(context, true)),
+          ],
+        ),
+  );
+  return answer ?? false;
+}
+
+/// The frame of every pop-up.
+class AppDialog extends StatelessWidget {
+  const AppDialog({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
+      child: PopBox(
+        depth: 6,
+        padding: const EdgeInsets.all(22),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppText.head(23)),
+              const SizedBox(height: 10),
+              ...children,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A short message at the bottom of the screen.
+void showNote(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: AppText.body(16, color: Colors.white, w: FontWeight.w700),
+        ),
+        backgroundColor: AppColors.ink,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        duration: const Duration(seconds: 5),
+      ),
     );
-  }
 }

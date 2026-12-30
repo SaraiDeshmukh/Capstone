@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds.dart';
+import '../../../core/theme/levels.dart';
 import '../../../core/utils/links.dart';
+import '../../../core/widgets/picture.dart';
 
-/// Guidance and tools shown around the student list on the educator dashboard.
+/// Guidance and tools shown around the student list on the teacher's page.
 /// Everything here is plain UI: data comes in through constructors.
 
 /// The message a teacher can paste into WhatsApp, email or a class group.
@@ -11,17 +13,14 @@ String classInviteMessage(String code) => '''
 Join our class on ReadFlow, a free reading app!
 
 1. Open $appUrl in Chrome, Edge or Safari
-2. Create a Student account, or sign in
-3. On your dashboard, tap "Join a Class"
-4. Enter this class code: $code''';
+2. Make an account for "A child", or sign in
+3. On the home page, tap "Join your class"
+4. Type this class code: $code''';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Invite buttons (sit inside the class-code card)
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Class code ───────────────────────────────────────────────────────────────
 
-class InviteButtons extends StatelessWidget {
-  const InviteButtons({super.key, required this.code, required this.onCopy});
-
+class ClassCodeCard extends StatelessWidget {
+  const ClassCodeCard({super.key, required this.code, required this.onCopy});
   final String code;
 
   /// Copies the given text and confirms it to the teacher.
@@ -30,94 +29,168 @@ class InviteButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final message = classInviteMessage(code);
-    return Wrap(spacing: 10, runSpacing: 10, children: [
-      _button(Icons.content_copy_rounded, 'Copy invite message',
-          () => onCopy(message, 'Invite message copied. Paste it to your class.')),
-      _button(Icons.chat_rounded, 'Share on WhatsApp',
-          () => openLink('https://wa.me/?text=${Uri.encodeComponent(message)}')),
-    ]);
+    return AppCard(
+      color: AppColors.sun,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Picture('ui_school', size: 48),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Your class code', style: AppText.head(24))),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            label: 'Class code ${code.split('').join(' ')}',
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, letter) in code.split('').indexed) ...[
+                    // A gap in the middle makes it easier to read out.
+                    if (i == code.length ~/ 2) const SizedBox(width: 14),
+                    Container(
+                      width: 50,
+                      height: 62,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.ink, width: 2),
+                        boxShadow: AppShadows.pop,
+                      ),
+                      child: Text(letter, style: AppText.head(34, height: 1)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Children type this code once to join your class.',
+            textAlign: TextAlign.center,
+            style: AppText.fine(16, color: AppColors.ink),
+          ),
+          const SizedBox(height: 14),
+          AppButton(
+            'Copy an invitation',
+            icon: Icons.content_copy_rounded,
+            onTap:
+                () => onCopy(
+                  message,
+                  'Invitation copied. Paste it into your class group.',
+                ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton.outline(
+                  'WhatsApp',
+                  icon: Icons.chat_rounded,
+                  onTap:
+                      () => openLink(
+                        'https://wa.me/?text=${Uri.encodeComponent(message)}',
+                      ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton.outline(
+                  'Code only',
+                  icon: Icons.copy_rounded,
+                  onTap: () => onCopy(code, 'Class code copied.'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
-
-  Widget _button(IconData icon, String label, VoidCallback onTap) =>
-      ElevatedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 17),
-        label: Text(label,
-            style: AppText.body(14, color: AppColors.ink, w: FontWeight.w700)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.ink,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          shape: const StadiumBorder(),
-        ),
-      );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Getting started
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Getting started ──────────────────────────────────────────────────────────
 
 class GettingStartedCard extends StatelessWidget {
   const GettingStartedCard({super.key});
 
   static const _steps = [
-    ('Invite your students',
-        'Send the invite message, or write the class code on the board.'),
-    ('Students join',
-        'Each student creates a Student account, taps “Join a Class” on their '
-            'dashboard and enters the code. They appear below straight away.'),
-    ('Find their level',
-        'Ask them to tap “Take CEFR Assessment”. It takes about 8 minutes and '
-            'needs a microphone.'),
-    ('Follow their progress',
-        'Tap a student to see recent activities and accuracy, then “Full '
-            'Report” for charts by skill.'),
+    (
+      'Invite your students',
+      AppColors.sun,
+      'Copy the invitation, or write the class code on the board.',
+    ),
+    (
+      'Students join',
+      AppColors.leaf,
+      'Each child makes an account, taps “Join your class” on the home page '
+          'and types the code. They show up here straight away.',
+    ),
+    (
+      'Find their level',
+      AppColors.sky,
+      'Ask them to tap “Find my level”. It takes about 8 minutes and works '
+          'best with a microphone.',
+    ),
+    (
+      'Follow their progress',
+      AppColors.salmon,
+      'Tap a child to see their skills, scores and reading speed.',
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      radius: AppRadius.lg,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Set up your class', style: AppText.head(17)),
-        const SizedBox(height: 14),
-        for (final (i, step) in _steps.indexed)
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Set up your class', style: AppText.head(24)),
+        const SizedBox(height: 4),
+        Text('No students yet. Here is how to start.', style: AppText.fine(16)),
+        const SizedBox(height: 16),
+        for (final (i, (title, color, text)) in _steps.indexed)
           Padding(
-            padding: EdgeInsets.only(bottom: i == _steps.length - 1 ? 0 : 14),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 28, height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.sun,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.ink, width: 2),
+            padding: EdgeInsets.only(bottom: i == _steps.length - 1 ? 0 : 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.ink, width: 2),
+                  ),
+                  child: Text('${i + 1}', style: AppText.head(19, height: 1)),
                 ),
-                child: Text('${i + 1}',
-                    style: AppText.body(13, w: FontWeight.w800, height: 1)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(step.$1,
-                          style: AppText.body(15, w: FontWeight.w700)),
-                      Text(step.$2,
-                          style: AppText.body(14, color: AppColors.inkSub)),
-                    ]),
-              ),
-            ]),
+                      Text(title, style: AppText.head(19)),
+                      Text(text, style: AppText.fine(16)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-      ]),
-    );
-  }
+      ],
+    ),
+  );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Class overview
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── The class at a glance ────────────────────────────────────────────────────
 
 class ClassOverview extends StatelessWidget {
   const ClassOverview({
@@ -137,43 +210,101 @@ class ClassOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weekAgo = now.subtract(const Duration(days: 7));
-    final active = lastSeen.where((d) => d != null && d.isAfter(weekAgo)).length;
-    final counts = <String, int>{};
-    for (final level in levels) {
-      counts[level] = (counts[level] ?? 0) + 1;
-    }
-    final spread = (counts.keys.toList()..sort())
-        .map((level) => '$level: ${counts[level]}')
-        .join('   ');
-
-    return AppCard(
-      radius: AppRadius.lg,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _number(levels.length, levels.length == 1 ? 'student' : 'students'),
-          _number(active, 'active this week'),
-          _number(levels.length - active, 'not seen for 7+ days'),
-        ]),
+    final active =
+        lastSeen.where((d) => d != null && d.isAfter(weekAgo)).length;
+    final counts = {
+      for (final level in kLevels)
+        level: levels.where((l) => l == level).length,
+    };
+    final most = counts.values.fold(1, (a, b) => a > b ? a : b);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EqualRow(
+          gap: 10,
+          children: [
+            _tile(
+              levels.length,
+              levels.length == 1 ? 'student' : 'students',
+              AppColors.skyLight,
+            ),
+            _tile(active, 'here this week', AppColors.leafLight),
+            _tile(
+              levels.length - active,
+              'away for a week',
+              AppColors.orangeLight,
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
-        Text('Reading levels', style: AppText.body(13, color: AppColors.inkSub)),
-        Text(spread, style: AppText.body(15, w: FontWeight.w700)),
-      ]),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Reading levels', style: AppText.head(20)),
+              const SizedBox(height: 10),
+              for (final MapEntry(key: level, value: count) in counts.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          level,
+                          style: AppText.fine(
+                            16,
+                            color: AppColors.ink,
+                            w: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: AppProgressBar(
+                          fraction: count / most,
+                          color: levelColor(level),
+                          height: 18,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          '$count',
+                          textAlign: TextAlign.end,
+                          style: AppText.fine(
+                            16,
+                            color: AppColors.ink,
+                            w: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _number(int value, String label) => Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$value', style: AppText.head(26)),
-          const SizedBox(height: 2),
-          Text(label,
-              style: AppText.body(13, color: AppColors.inkSub, height: 1.3)),
-        ]),
-      );
+  Widget _tile(int value, String label, Color color) => PopBox(
+    color: color,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+    child: Column(
+      children: [
+        Text('$value', style: AppText.head(34)),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppText.fine(15, color: AppColors.ink, height: 1.2),
+        ),
+      ],
+    ),
+  );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Teaching tools
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Teaching tools ───────────────────────────────────────────────────────────
 
 class TeachingTools extends StatelessWidget {
   const TeachingTools({
@@ -181,98 +312,162 @@ class TeachingTools extends StatelessWidget {
     required this.onActivities,
     required this.onSettings,
   });
-
   final VoidCallback onActivities;
   final VoidCallback onSettings;
 
   @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      radius: AppRadius.lg,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(children: [
-          _tool(Icons.gamepad_rounded, 'Preview the activities',
-              'Try all 15 activities before you assign them', onActivities),
-          const Divider(height: 1, color: AppColors.borderLight),
-          _tool(Icons.lightbulb_outline_rounded, 'How ReadFlow works',
-              'The method, the research and our PlayLabs sessions',
-              () => openLink(howItWorksUrl),
-              trailing: Icons.open_in_new_rounded),
-          const Divider(height: 1, color: AppColors.borderLight),
-          _tool(Icons.settings_rounded, 'Settings and sign out',
-              'Your account and dyslexia-friendly mode', onSettings),
-        ]),
+  Widget build(BuildContext context) => Column(
+    children: [
+      _tool(
+        'badge_puzzle',
+        AppColors.leaf,
+        'Try the activities',
+        'Play all 15 games yourself first',
+        onActivities,
       ),
-    );
-  }
+      const SizedBox(height: 10),
+      _tool(
+        'ui_bulb',
+        AppColors.sun,
+        'How ReadFlow works',
+        'The method, the research and our PlayLabs sessions',
+        () => openLink(howItWorksUrl),
+        icon: Icons.open_in_new_rounded,
+      ),
+      const SizedBox(height: 10),
+      _tool(
+        'ui_key',
+        AppColors.lilac,
+        'Settings',
+        'Your account, easier letters and signing out',
+        onSettings,
+      ),
+    ],
+  );
 
-  Widget _tool(IconData icon, String title, String subtitle, VoidCallback onTap,
-          {IconData trailing = Icons.chevron_right_rounded}) =>
-      ListTile(
-        onTap: onTap,
-        leading: Icon(icon, color: AppColors.ink),
-        title: Text(title, style: AppText.body(15, w: FontWeight.w700)),
-        subtitle:
-            Text(subtitle, style: AppText.body(13, color: AppColors.inkSub)),
-        trailing: Icon(trailing, color: AppColors.inkSub, size: 20),
-      );
+  Widget _tool(
+    String picture,
+    Color color,
+    String title,
+    String text,
+    VoidCallback onTap, {
+    IconData icon = Icons.chevron_right_rounded,
+  }) => AppCard(
+    color: color,
+    label: '$title. $text',
+    padding: const EdgeInsets.all(12),
+    onTap: onTap,
+    child: Row(
+      children: [
+        Container(
+          width: 58,
+          height: 58,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: AppColors.ink, width: 2),
+          ),
+          child: Picture(picture, size: 42),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.head(20)),
+              Text(text, style: AppText.fine(15, color: AppColors.ink)),
+            ],
+          ),
+        ),
+        Icon(icon, size: 26, color: AppColors.ink),
+      ],
+    ),
+  );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Help
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Help ─────────────────────────────────────────────────────────────────────
 
 class EducatorHelp extends StatelessWidget {
   const EducatorHelp({super.key});
 
   static const _topics = [
-    ("A student's code doesn't work",
-        'Codes have 6 characters and never use the digits 0 or 1. Ask the '
-            'student to check that they typed all six, or send the invite '
-            'message so they can copy it.'),
-    ('How does a student leave my class?',
-        'On their own dashboard they tap “Leave” on the class card. Their '
-            'progress is kept, but you stop seeing updates.'),
-    ('What do the levels mean?',
-        'Levels follow the CEFR scale: A1 is beginner, A2 elementary, B1 '
-            'intermediate, B2 upper intermediate, C1 advanced and C2 mastery. '
-            'A student moves up after reaching 80% in all five skills.'),
-    ('Which activities build which skill?',
-        'Reading fluency: Read with Me, Tongue Twister, Punctuation. '
-            'Comprehension: Story Snippets, True or False, What Happens Next. '
-            'Vocabulary: Flashcards, Word of the Day, Synonyms and Antonyms. '
-            'Spelling: Fill in the Blanks, Match the Word, Jumbled Spelling. '
-            'Grammar: Word Jumble, Fix the Sentence, Verb Hero.'),
-    ('Speaking activities in the classroom',
-        'Use Chrome, Edge or Safari with an internet connection, and tap '
-            '“Allow” when asked for the microphone. Seat speakers apart or use '
-            'headsets, so one child’s voice is not picked up by another’s device.'),
+    (
+      "A child's code doesn't work",
+      'Codes have 6 characters and never use the digits 0 or 1. Check that '
+          'all six are typed, or send the invitation so the code can be '
+          'copied.',
+    ),
+    (
+      'How does a child leave my class?',
+      'On their own home page they tap “Leave the class”. Their progress is '
+          'kept, but you stop seeing updates.',
+    ),
+    (
+      'What do the levels mean?',
+      'Children see Level 1 to Level 6. These are the CEFR levels: A1 is '
+          'beginner, A2 elementary, B1 intermediate, B2 upper intermediate, '
+          'C1 advanced and C2 mastery. A child moves up when all five skills '
+          'reach 80%, counting the last five rounds of each skill.',
+    ),
+    (
+      'Which games build which skill?',
+      'Reading fluency: Read with Me, Tongue Twisters, Missing Marks. '
+          'Comprehension: Story Snippets, True or False, What Happens Next. '
+          'Vocabulary: Flashcard Explorer, Word of the Day, Same or '
+          'Opposite. Spelling: Fill in the Blanks, Match the Word, Jumbled '
+          'Spelling. Grammar: Word Jumble, Fix the Sentence, Verb Hero.',
+    ),
+    (
+      'Speaking games in the classroom',
+      'Use Chrome, Edge or Safari with an internet connection, and tap '
+          '“Allow” when asked for the microphone. Seat speakers apart or use '
+          'headsets, so that one voice is not picked up by the next device.',
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      radius: AppRadius.lg,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(children: [
-          for (final (question, answer) in _topics)
-            ExpansionTile(
-              shape: const Border(),
-              iconColor: AppColors.ink,
-              collapsedIconColor: AppColors.ink,
-              title: Text(question, style: AppText.body(15, w: FontWeight.w700)),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(answer, style: AppText.body(14, color: AppColors.inkSub)),
-              ],
-            ),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (question, answer) in _topics) ...[
+        _Topic(question, answer),
+        const SizedBox(height: 10),
+      ],
+    ],
+  );
+}
+
+class _Topic extends StatefulWidget {
+  const _Topic(this.question, this.answer);
+  final String question;
+  final String answer;
+
+  @override
+  State<_Topic> createState() => _TopicState();
+}
+
+class _TopicState extends State<_Topic> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    radius: AppRadius.md,
+    onTap: () => setState(() => _open = !_open),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(widget.question, style: AppText.head(18))),
+            Icon(_open ? Icons.remove_rounded : Icons.add_rounded, size: 28),
+          ],
+        ),
+        if (_open) ...[
+          const SizedBox(height: 8),
+          Text(widget.answer, style: AppText.fine(16, color: AppColors.ink)),
+        ],
+      ],
+    ),
+  );
 }

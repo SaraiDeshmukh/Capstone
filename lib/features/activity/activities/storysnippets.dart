@@ -1,437 +1,180 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:lottie/lottie.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../../core/theme/ds.dart';
-import '../../../core/local/user_session.dart';
-import '../../../data/model/cefr_data.dart';
-import '../../../core/local/level_recorder.dart';
-import '../../../core/local/progressmanager.dart';
-import '../../../core/widgets/levelup_screen.dart';
+
+import '../../../core/services/speaker.dart';
 import '../../../core/services/speech/voice_recorder.dart';
+import '../../../core/theme/ds.dart';
 import '../../../core/utils/string_similarity.dart';
 import '../../../core/widgets/voice_panel.dart';
+import '../../../data/model/cefr_data.dart';
+import '../shell/activity_shell.dart';
+import '../shell/question_parts.dart';
+import '../shell/speak_aloud.dart';
 
-int totalAttempts = 0;
-
-class StorySnippetsPage extends StatefulWidget {
+class StorySnippetsPage extends StatelessWidget {
   const StorySnippetsPage({super.key});
 
   @override
-  State<StorySnippetsPage> createState() => _StorySnippetsPageState();
+  Widget build(BuildContext context) => ActivityShell<CEFRActivity>(
+    info: Activities.storySnippets,
+    pool: cefrActivities,
+    levelOf: (q) => q.level,
+    idOf: (q) => q.passage,
+    sayAloud: (q) => '${q.passage} ${q.question}',
+    question:
+        (_, q, round) => StoryQuestion(
+          item: q,
+          onAnswer:
+              (ok) => round.submit(
+                ok: ok,
+                answer: q.expectedKeywords.first,
+                say: q.passage,
+                review: '${q.question} ${q.expectedKeywords.first}.',
+              ),
+          answered: round.answered,
+        ),
+  );
 }
 
-class _StorySnippetsPageState extends State<StorySnippetsPage>
-    with SingleTickerProviderStateMixin {
-  late final VoiceRecorder _voice =
-      VoiceRecorder(onChanged: _refresh, onFinished: _onHeard);
-  final FlutterTts _tts = FlutterTts();
+/// A story and a question to answer by speaking or typing. Also used by "Find
+/// my level".
+class StoryQuestion extends StatefulWidget {
+  const StoryQuestion({
+    super.key,
+    required this.item,
+    required this.onAnswer,
+    required this.answered,
+    this.tries = 2,
+  });
+  final CEFRActivity item;
+  final void Function(bool ok) onAnswer;
+  final bool answered;
 
-  String _spokenAnswer = '';
-  int score = 0;
-  int correctStreak = 0;
-  int levelIndex = 0;
-  bool _showIntro = true;
-  bool _showQuestion = false;
-  bool _hasAnswered = false;
-  bool _wasCorrect = false;
-  bool _showConfetti = false;
-  bool _showLevelUp = false;
-  String _feedback = '';
-
-  final levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-  List<CEFRActivity> currentStories = [];
-  int _currentIndex = 0;
-
-  late AnimationController _iconController;
-
-  final Map<String, List<CEFRActivity>> storiesByLevel = {
-    for (var level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
-      level: cefrActivities.where((a) => a.level == level).toList(),
-  };
-
-  int _calculateWPM() {
-    final minutes = _voice.spokenFor.inMilliseconds / 60000;
-    if (minutes == 0) return 0;
-    return (speechWords(_spokenAnswer).length / minutes).round();
-  }
+  /// How many tries before the answer counts. Two, because the microphone can
+  /// mishear a right answer.
+  final int tries;
 
   @override
-  void initState() {
-    super.initState();
-    levelIndex = levels.indexOf(UserSession.cefrLevel);
-    _loadStoriesForLevel();
-    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-  }
+  State<StoryQuestion> createState() => _StoryQuestionState();
+}
+
+class _StoryQuestionState extends State<StoryQuestion> {
+  late final VoiceRecorder _voice = VoiceRecorder(
+    onChanged: _refresh,
+    onFinished: _mark,
+  );
+  final _typed = TextEditingController();
+
+  /// Remembered for the next question, so nobody has to switch every time.
+  static bool _typing = false;
+
+  /// Opens the keyboard at once, but only right after choosing to type.
+  bool _openKeyboard = false;
+  int _tried = 0;
+  String _said = '';
 
   @override
   void dispose() {
     _voice.dispose();
-    _tts.stop();
-    _iconController.dispose();
+    _typed.dispose();
     super.dispose();
   }
 
-  void _loadStoriesForLevel() {
-    final level = levels[levelIndex];
-    currentStories = List.from(storiesByLevel[level]!);
-    currentStories.shuffle();
-    _currentIndex = 0;
-    _showQuestion = false;
-    _hasAnswered = false;
-    _feedback = '';
-    _spokenAnswer = '';
-  }
-
-  void _speak(String text) async {
-    if (_voice.isActive) return; // Don't let the mic hear the story voice.
-    await _tts.setLanguage("en-IN");
-    await _tts.setPitch(1.0);
-    await _tts.speak(text);
-  }
-
   void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  void _startListening() async {
-    await _tts.stop();
     if (!mounted) return;
+    // No microphone, or a browser that can't listen: typing always works.
+    final issue = _voice.issue;
+    if (issue == VoiceIssue.unsupported || issue == VoiceIssue.noMicrophone) {
+      _typing = true;
+    }
+    setState(() {});
+  }
+
+  void _mark(String answer) {
+    if (!mounted || widget.answered || answer.trim().isEmpty) return;
+    final ok = mentionsAny(answer, widget.item.expectedKeywords);
     setState(() {
-      _spokenAnswer = '';
-      _hasAnswered = false;
+      _said = answer.trim();
+      _tried++;
     });
-    _voice.start();
-  }
-
-  void _onHeard(String transcript) {
-    if (!mounted) return;
-    _spokenAnswer = transcript;
-    _evaluate();
-  }
-
-  void _evaluate() {
-    final spoken = ' ${speechWords(_spokenAnswer).join(' ')} ';
-    final matchCount = currentStories[_currentIndex]
-        .expectedKeywords
-        .where((k) => spoken.contains(' ${speechWords(k).join(' ')} '))
-        .length;
-    totalAttempts++;
-    setState(() {
-      _wasCorrect = matchCount > 0;
-      _hasAnswered = true;
-      if (_wasCorrect) {
-        score++;
-        correctStreak++;
-        _feedback = 'Great answer!';
-        _iconController.forward(from: 0);
-        if (correctStreak >= 10 && levelIndex < levels.length - 1) {
-          _showConfetti = true;
-          Future.delayed(const Duration(seconds: 3), () {
-            setState(() {
-              _showConfetti = false;
-              _showLevelUp = true;
-            });
-          });
-        }
-      } else {
-        correctStreak = 0;
-        _feedback = 'Try answering in full sentences!';
-        _iconController.forward(from: 0);
-      }
-    });
-  }
-
-  void _nextStory() {
-    _voice.cancel();
-    setState(() {
-      _showQuestion = false;
-      _spokenAnswer = '';
-      _feedback = '';
-      _hasAnswered = false;
-      _wasCorrect = false;
-      if (_currentIndex < currentStories.length - 1) {
-        _currentIndex++;
-      } else {
-        _loadStoriesForLevel();
-      }
-    });
-  }
-
-  void _levelUp() {
-    recordLevelComplete(
-      activity: 'Story Snippets',
-      category: SkillCategory.Comprehension,
-      correct: score,
-      total: totalAttempts,
-      level: levels[levelIndex],
-      maxXp: 25,
-      wpm: _calculateWPM(),
-    );
-    setState(() {
-      if (levelIndex < levels.length - 1) levelIndex++;
-      score = 0;
-      correctStreak = 0;
-      totalAttempts = 0;
-      _showLevelUp = false;
-      _loadStoriesForLevel();
-    });
-  }
-
-  Widget _introScreen() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFFEDE9FE), Color(0xFFFEF3C7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            boxShadow: AppShadows.card,
-          ),
-          child: Column(children: [
-            Container(
-              width: 80, height: 80,
-              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.soft),
-              child: const Icon(Icons.auto_stories_rounded, color: AppColors.purple, size: 38),
-            ),
-            const SizedBox(height: 18),
-            Text('Story Snippets', style: AppText.head(26)),
-            const SizedBox(height: 8),
-            Text(
-              'Listen to story snippets and answer comprehension questions aloud!',
-              style: AppText.body(14, color: AppColors.inkSub),
-              textAlign: TextAlign.center,
-            ),
-          ]),
-        ),
-        const SizedBox(height: 28),
-        Text('How it works', style: AppText.head(17)),
-        const SizedBox(height: 14),
-        _stepCard(Icons.volume_up_rounded, AppColors.teal,   'Listen',      'Hear the story passage read aloud.'),
-        _stepCard(Icons.question_answer_rounded, AppColors.purple, 'Answer', 'Tap the mic, wait for the red Recording label, then speak.'),
-        _stepCard(Icons.psychology_rounded, AppColors.gold,  'Think deep', 'Use full sentences for better scores!'),
-        const SizedBox(height: 24),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.purpleLight, borderRadius: BorderRadius.circular(AppRadius.md)),
-          child: Row(children: [
-            const AppIconBox(Icons.military_tech_rounded, color: AppColors.purple, size: 22, padding: 10),
-            const SizedBox(width: 12),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your level', style: AppText.body(13, color: AppColors.inkSub)),
-              Text(levels[levelIndex], style: AppText.head(20, color: AppColors.purple)),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 28),
-        AppPrimaryBtn(
-          label: 'Start Activity',
-          icon: Icons.play_arrow_rounded,
-          onTap: () => setState(() => _showIntro = false),
-        ),
-        const SizedBox(height: 28),
-      ]),
-    );
-  }
-
-  Widget _stepCard(IconData icon, Color color, String title, String desc) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
-        child: Row(children: [
-          AppIconBox(icon, color: color, size: 22, padding: 11),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: AppText.head(14)),
-            const SizedBox(height: 3),
-            Text(desc, style: AppText.body(13, color: AppColors.inkSub)),
-          ])),
-        ]),
-      ),
-    );
-  }
-
-
-  Widget _activityScreen() {
-    final current = currentStories[_currentIndex];
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Column(children: [
-        const SizedBox(height: 4),
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.pink.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.pink.withOpacity(0.22), width: 1),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.local_fire_department_rounded, size: 17, color: AppColors.pink),
-              const SizedBox(width: 6),
-              Text('$correctStreak', style: AppText.head(13, color: AppColors.pink)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.success.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.success.withOpacity(0.22), width: 1),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.check_circle_outline_rounded, size: 17, color: AppColors.success),
-              const SizedBox(width: 6),
-              Text('$score', style: AppText.head(13, color: AppColors.success)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        if (!_showQuestion) ...[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.border, width: 1.5),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                AppPill('Story', bg: AppColors.purpleLight, fg: AppColors.purple, icon: Icons.auto_stories_rounded),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => _speak(current.passage),
-                  child: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(color: AppColors.purpleLight, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                    child: const Icon(Icons.volume_up_rounded, color: AppColors.purple, size: 20),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 16),
-              Text(current.passage, style: AppText.passage(17), textAlign: TextAlign.left),
-            ]),
-          ),
-          const SizedBox(height: 20),
-          AppPrimaryBtn(
-            label: 'Show Question',
-            icon: Icons.question_answer_rounded,
-            onTap: () => setState(() {
-              _showQuestion = true;
-              _spokenAnswer = '';
-              _hasAnswered = false;
-              _wasCorrect = false;
-              _feedback = '';
-            }),
-          ),
-        ] else ...[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.border, width: 1.5),
-              boxShadow: AppShadows.card,
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppPill('Question', bg: AppColors.tealLight, fg: AppColors.teal, icon: Icons.quiz_rounded),
-              const SizedBox(height: 14),
-              Text(current.question, style: AppText.head(16, color: AppColors.ink)),
-            ]),
-          ),
-          const SizedBox(height: 20),
-          VoicePanel(
-            recorder: _voice,
-            onStart: _startListening,
-            prompt: 'Tap the mic, then say your answer',
-          ),
-          if (_spokenAnswer.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.border, width: 1),
-                boxShadow: AppShadows.soft,
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('You said:', style: AppText.body(13, color: AppColors.inkSub)),
-                const SizedBox(height: 6),
-                Text(_spokenAnswer, style: AppText.body(15, color: AppColors.ink)),
-              ]),
-            ),
-          ],
-          if (_hasAnswered) ...[
-            const SizedBox(height: 16),
-            AnimatedBuilder(
-              animation: _iconController,
-              builder: (_, __) => Transform.scale(
-                scale: 0.88 + (_iconController.value * 0.12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-                  decoration: BoxDecoration(
-                    color: _wasCorrect ? AppColors.successLight : AppColors.errorLight,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: (_wasCorrect ? AppColors.success : AppColors.error).withOpacity(0.28), width: 1.2),
-                  ),
-                  child: Row(children: [
-                    Icon(_wasCorrect ? Icons.star_rounded : Icons.refresh_rounded,
-                        color: _wasCorrect ? AppColors.success : AppColors.error, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(_feedback, style: AppText.head(14, color: _wasCorrect ? AppColors.success : AppColors.error))),
-                  ]),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            AppPrimaryBtn(label: 'Next Story', icon: Icons.arrow_forward_rounded, onTap: _nextStory),
-          ],
-        ],
-        const SizedBox(height: 32),
-      ]),
-    );
+    if (ok || _tried >= widget.tries) widget.onAnswer(ok);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_showConfetti) {
-      return Scaffold(
-        backgroundColor: AppColors.pageBg,
-        body: Center(child: Lottie.asset('assets/confetti.json', repeat: false, width: 300, height: 300)),
-      );
-    }
-    if (_showLevelUp) return LevelUpScreen(
-      newLevel: levels[(levelIndex + 1).clamp(0, levels.length - 1)],
-      color: AppColors.purple,
-      message: 'What a storyteller!',
-      onContinue: _levelUp,
-    );
-    return Scaffold(
-      backgroundColor: AppColors.pageBg,
-      appBar: AppBarWidget(
-        title: 'Story Snippets',
-        subtitle: _showIntro ? null : 'Level ${levels[levelIndex]}',
-        actions: _showIntro ? null : [
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: AppPill(levels[levelIndex], bg: AppColors.purpleLight, fg: AppColors.purple, icon: Icons.military_tech_outlined),
+    final q = widget.item;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        QuestionCard(
+          instruction: 'Read the story.',
+          say: q.passage,
+          child: FollowText(q.passage, size: 24),
+        ),
+        const SizedBox(height: 12),
+        QuestionCard(
+          instruction: 'Now answer this:',
+          say: q.question,
+          color: AppColors.leafLight,
+          child: Text(
+            q.question,
+            style: AppText.passage(23, w: FontWeight.w800),
           ),
+        ),
+        const SizedBox(height: 18),
+        if (!widget.answered) ...[
+          if (_tried > 0 && !_voice.isActive) ...[
+            NoteBox(
+              'I got “$_said”. Look at the story again and have another go!',
+              icon: Icons.replay_rounded,
+              color: AppColors.orangeLight,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_typing) _typeIt() else _sayIt(),
+          const SizedBox(height: 6),
+          if (!_voice.isActive)
+            Center(
+              child: AppTextButton(
+                _typing ? 'Say it instead' : 'Type it instead',
+                icon: _typing ? Icons.mic_rounded : Icons.keyboard_rounded,
+                onTap:
+                    () => setState(() {
+                      _typing = !_typing;
+                      _openKeyboard = _typing;
+                    }),
+              ),
+            ),
         ],
-      ),
-      body: _showIntro ? _introScreen() : _activityScreen(),
+      ],
     );
   }
+
+  Widget _sayIt() => VoicePanel(
+    recorder: _voice,
+    prompt: 'Tap the mic and say your answer.',
+    color: AppColors.lilacDeep,
+    onStart: () async {
+      await Speaker.instance.stop();
+      if (mounted) _voice.start();
+    },
+  );
+
+  Widget _typeIt() => Column(
+    children: [
+      AppTextField(
+        controller: _typed,
+        label: 'Your answer',
+        hint: 'One word is enough',
+        autofocus: _openKeyboard,
+        onChanged: (_) => setState(() {}),
+        onSubmitted: _mark,
+      ),
+      const SizedBox(height: 12),
+      AppButton(
+        'Check',
+        icon: Icons.check_rounded,
+        onTap: _typed.text.trim().isEmpty ? null : () => _mark(_typed.text),
+      ),
+    ],
+  );
 }
