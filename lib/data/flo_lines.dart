@@ -1,6 +1,4 @@
-/// What Flo says to explain a page or a question. These lines are recorded in
-/// Flo's own voice, so after changing one it has to be recorded again (see
-/// tool/voice).
+/// What Flo says to explain a page or a question.
 abstract final class FloLines {
   // When a game asks for the assessment.
   static const levelFirst =

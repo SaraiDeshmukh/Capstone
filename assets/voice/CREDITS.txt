@@ -1,3 +1,0 @@
-Flo's voice is made by a computer (see tool/voice), with the Kokoro-82M voice model.
-Website: https://huggingface.co/hexgrad/Kokoro-82M
-Licence: Apache 2.0

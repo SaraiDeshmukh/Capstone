@@ -10,6 +10,7 @@ import '../../../core/widgets/flo.dart';
 import '../../../core/widgets/picture.dart';
 import '../../activity/activity_info.dart';
 import '../../activity/pages/activitiespage.dart';
+import '../widgets/progress_detail.dart';
 import '../widgets/progress_parts.dart';
 
 /// How a learner is doing. Children see their own page in simple words.
@@ -224,20 +225,35 @@ class ChildReport extends StatelessWidget {
           const SectionTitle('This week'),
           WeekTiles(rounds),
           const SizedBox(height: 26),
+          const SectionTitle('Your feedback'),
+          FeedbackCard(rounds),
+          const SizedBox(height: 26),
           const SectionTitle('Your last games'),
           AppCard(child: ScoreBars(rounds)),
+          const SizedBox(height: 26),
+          const SectionTitle(
+            'Your scores over time',
+            note: 'The dotted line is the pass mark',
+          ),
+          ScoreCharts(rounds),
           if (rounds.any((r) => r.wpm > 0)) ...[
-            const SizedBox(height: 26),
+            const SizedBox(height: 14),
             const SectionTitle(
               'Your reading speed',
               note: 'How many words you read in a minute',
             ),
-            AppCard(child: SpeedBars(rounds)),
+            SpeedChart(rounds),
           ],
+          const SizedBox(height: 26),
+          const SectionTitle('Your levels'),
+          LevelPath(rounds, level: level),
+          const SizedBox(height: 26),
+          const SectionTitle('Every game you played'),
+          RoundList(rounds),
         ],
         const SizedBox(height: 26),
         NoteBox(
-          '${levelName(level)} is CEFR level $level. ${levelMeaning(level)}. '
+          '$level is a CEFR level. ${levelMeaning(level)}. '
           'Each skill shows the average score of the last '
           '${UserProgressManager.recentRounds} rounds on this level.',
           title: 'For grown-ups',
@@ -295,7 +311,7 @@ class TeacherReport extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(levelNameForAdults(level), style: AppText.head(34)),
+                  Text(levelName(level), style: AppText.head(34)),
                   Text(
                     levelMeaning(level),
                     style: AppText.fine(16, color: AppColors.ink),
@@ -391,27 +407,28 @@ class TeacherReport extends StatelessWidget {
           const SectionTitle('This week'),
           WeekTiles(rounds),
           const SizedBox(height: 26),
+          const SectionTitle('Feedback'),
+          FeedbackCard(rounds, name: name),
+          const SizedBox(height: 26),
           const SectionTitle('Latest scores'),
           AppCard(child: ScoreBars(rounds)),
+          const SizedBox(height: 26),
+          const SectionTitle(
+            'Scores over time',
+            note: 'The dotted line is the pass mark',
+          ),
+          ScoreCharts(rounds),
           if (rounds.any((r) => r.wpm > 0)) ...[
-            const SizedBox(height: 26),
+            const SizedBox(height: 14),
             const SectionTitle('Reading speed', note: 'Words per minute'),
-            AppCard(child: SpeedBars(rounds)),
+            SpeedChart(rounds),
           ],
           const SizedBox(height: 26),
+          const SectionTitle('Levels'),
+          LevelPath(rounds, level: level),
+          const SizedBox(height: 26),
           const SectionTitle('Every round'),
-          AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Column(
-              children: [
-                for (final (i, r) in rounds.reversed.take(30).indexed) ...[
-                  if (i > 0)
-                    const Divider(height: 1, color: AppColors.creamSoft),
-                  RoundRow(r),
-                ],
-              ],
-            ),
-          ),
+          RoundList(rounds),
         ],
       ],
     );

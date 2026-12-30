@@ -181,7 +181,7 @@ final List<BadgeInfo> kBadges = [
   BadgeInfo(
     'level_2',
     'Lift Off',
-    'Reach Level 2',
+    'Reach A2',
     'badge_rocket',
     2,
     (s) => levelNumber(UserSession.cefrLevel),
@@ -189,7 +189,7 @@ final List<BadgeInfo> kBadges = [
   BadgeInfo(
     'level_4',
     'High Flyer',
-    'Reach Level 4',
+    'Reach B2',
     'badge_rainbow',
     4,
     (s) => levelNumber(UserSession.cefrLevel),

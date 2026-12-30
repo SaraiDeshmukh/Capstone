@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/local/badges.dart';
 import '../../../core/local/learner_stats.dart';
-import '../../../core/local/progressmanager.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/services/daily_goal_service.dart';
 import '../../../core/theme/ds.dart';
@@ -15,8 +14,6 @@ import '../../../core/utils/links.dart';
 import '../../../core/widgets/picture.dart';
 import '../../../core/widgets/waving_hand.dart';
 import '../../activity/activity_info.dart';
-import '../../activity/level_gate.dart';
-import '../../activity/pages/activitiespage.dart';
 import '../../assessment/pages/assessmentpage.dart';
 import '../widgets/class_card.dart';
 
@@ -90,51 +87,6 @@ class _HomeTabState extends State<HomeTab> {
     if (mounted) unawaited(_refresh());
   }
 
-  Future<void> _play(ActivityInfo info) async {
-    await openActivity(context, info);
-    if (mounted) unawaited(_refresh());
-  }
-
-  /// One easy game of every skill, for the first days. None of them needs a
-  /// microphone.
-  static const _firstGames = [
-    Activities.flashcards,
-    Activities.matchWord,
-    Activities.trueFalse,
-    Activities.wordJumble,
-    Activities.punctuation,
-  ];
-
-  /// What the big "Play" button opens: a game from the skill that needs it
-  /// most, and there the one played least. Once every game has had its first
-  /// round, it opens "Find my level".
-  void _playNext() {
-    final progress = UserProgressManager();
-    final stats = LearnerStats.instance;
-    int skill(ActivityInfo a) =>
-        (progress.isCategoryLeveledUp(a.skill) ? 1000 : 0) +
-        progress.getCategoryAttempts(a.skill);
-    int played(ActivityInfo a) => stats.games[a.savedName] ?? 0;
-    int place(ActivityInfo a) {
-      final first = _firstGames.indexOf(a);
-      return first < 0 ? 100 + Activities.all.indexOf(a) : first;
-    }
-
-    final games = [
-      for (final a in Activities.all)
-        if (a != Activities.wordOfTheDay && !asksForLevel(a)) a,
-    ]..sort((a, b) {
-      for (final rank in [skill, played, place]) {
-        final order = rank(a).compareTo(rank(b));
-        if (order != 0) return order;
-      }
-      return 0;
-    });
-    games.isEmpty
-        ? _open(const UnifiedAssessmentStepper())
-        : _play(games.first);
-  }
-
   @override
   Widget build(BuildContext context) {
     final session = context.watch<UserSession>();
@@ -150,7 +102,7 @@ class _HomeTabState extends State<HomeTab> {
               const SizedBox(height: 16),
               _StreakCard(days: stats.streak, alive: stats.streakAlive),
               const SizedBox(height: 16),
-              _PlayButton(onTap: _playNext),
+              _PlayButton(onTap: () => widget.onOpenTab(1)),
               const SizedBox(height: 16),
               if (_goal case final goal?) ...[
                 _GoalCard(
@@ -164,21 +116,18 @@ class _HomeTabState extends State<HomeTab> {
               ],
               const SectionTitle('Jump right in'),
               _JumpCard(
-                picture: 'act_wotd',
-                color: AppColors.sun,
-                title: 'Word of the Day',
-                note:
-                    stats.wordDoneToday
-                        ? 'Done! A new one comes tomorrow.'
-                        : 'A new word is waiting for you.',
-                onTap: () => _play(Activities.wordOfTheDay),
-              ),
-              _JumpCard(
                 picture: 'ui_rainbow',
                 color: AppColors.leaf,
                 title: 'All activities',
                 note: '${Activities.all.length} games to play',
                 onTap: () => widget.onOpenTab(1),
+              ),
+              _JumpCard(
+                picture: 'ui_goal',
+                color: AppColors.sun,
+                title: 'Progress report',
+                note: 'See your scores and how you are doing.',
+                onTap: () => widget.onOpenTab(2),
               ),
               _JumpCard(
                 picture: 'ui_level',
@@ -210,12 +159,10 @@ class _HomeTabState extends State<HomeTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              Center(
-                child: AppTextButton(
-                  'For grown-ups: how ReadFlow works',
-                  icon: Icons.open_in_new_rounded,
-                  onTap: () => openLink(howItWorksUrl),
-                ),
+              AppButton.outline(
+                'How ReadFlow works',
+                icon: Icons.lightbulb_outline_rounded,
+                onTap: () => openLink(howItWorksUrl),
               ),
             ],
           ),
@@ -239,22 +186,26 @@ class _HelloCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
     color: AppColors.sky,
-    padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
+    padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
     child: Row(
       children: [
-        const ExcludeSemantics(child: WavingHand(size: 104)),
-        const SizedBox(width: 18),
+        const ExcludeSemantics(child: WavingHand(size: 68)),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Hi, ${name.isEmpty ? 'reader' : name}!',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.head(32),
+              // A long name gets smaller instead of taking a second line.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Hi, ${name.isEmpty ? 'reader' : name}!',
+                  maxLines: 1,
+                  style: AppText.head(26),
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -262,13 +213,13 @@ class _HelloCard extends StatelessWidget {
                   AppTag(
                     levelName(UserSession.cefrLevel),
                     color: levelColor(UserSession.cefrLevel),
-                    size: 17,
+                    size: 15,
                   ),
                   AppTag(
                     '$xp XP',
                     icon: Icons.star_rounded,
                     color: AppColors.surface,
-                    size: 17,
+                    size: 15,
                   ),
                 ],
               ),

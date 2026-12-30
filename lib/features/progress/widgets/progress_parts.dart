@@ -194,7 +194,7 @@ class SkillBar extends StatelessWidget {
   }
 }
 
-/// Rounds, right answers and days since Monday.
+/// Rounds, right and wrong answers and days since Monday.
 class WeekTiles extends StatelessWidget {
   const WeekTiles(this.rounds, {super.key});
   final List<PlayedRound> rounds;
@@ -206,6 +206,7 @@ class WeekTiles extends StatelessWidget {
     final week = rounds.where((r) => !r.time.isBefore(monday)).toList();
     final days = {for (final r in week) (r.time.month, r.time.day)}.length;
     final right = week.fold<int>(0, (sum, r) => sum + r.correct);
+    final wrong = week.fold<int>(0, (sum, r) => sum + r.total - r.correct);
     Widget tile(String number, String label, Color color) => PopBox(
       color: color,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
@@ -228,11 +229,8 @@ class WeekTiles extends StatelessWidget {
           week.length == 1 ? 'game' : 'games',
           AppColors.leafLight,
         ),
-        tile(
-          '$right',
-          right == 1 ? 'right answer' : 'right answers',
-          AppColors.sunLight,
-        ),
+        tile('$right', 'right', AppColors.sunLight),
+        tile('$wrong', 'wrong', AppColors.orangeLight),
         tile('$days', days == 1 ? 'day' : 'days', AppColors.skyLight),
       ],
     );
@@ -377,38 +375,7 @@ class ScoreBars extends StatelessWidget {
       .firstWhere((_) => true, orElse: () => 'badge_star');
 }
 
-/// Words per minute in the latest reading-aloud rounds.
-class SpeedBars extends StatelessWidget {
-  const SpeedBars(this.rounds, {super.key});
-  final List<PlayedRound> rounds;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, box) {
-      final count = box.maxWidth < 420 ? 5 : 8;
-      final all = rounds.where((r) => r.wpm > 0).toList();
-      final last = all.sublist(max(0, all.length - count));
-      final most = last.map((r) => r.wpm).reduce(max);
-      return _Bars(
-        bars: [
-          for (final r in last)
-            (
-              part: r.wpm / most,
-              top: '${r.wpm}',
-              color: AppColors.sky,
-              say: '${shortDate(r.time)}: ${r.wpm} words a minute',
-              below: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(shortDate(r.time), style: AppText.fine(13)),
-              ),
-            ),
-        ],
-      );
-    },
-  );
-}
-
-/// One round in the teacher's list.
+/// One round in the list.
 class RoundRow extends StatelessWidget {
   const RoundRow(this.round, {super.key});
   final PlayedRound round;
@@ -445,7 +412,7 @@ class RoundRow extends StatelessWidget {
                 Text(
                   [
                     round.skill.savedName,
-                    if (round.level.isNotEmpty) levelNameForAdults(round.level),
+                    if (round.level.isNotEmpty) levelName(round.level),
                     shortDate(round.time),
                   ].join(', '),
                   style: AppText.fine(14),

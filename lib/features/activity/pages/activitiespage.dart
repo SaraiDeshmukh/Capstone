@@ -5,7 +5,6 @@ import '../../../core/local/learner_stats.dart';
 import '../../../core/local/progressmanager.dart';
 import '../../../core/local/user_session.dart';
 import '../../../core/theme/ds.dart';
-import '../../../core/theme/levels.dart';
 import '../../../core/widgets/picture.dart';
 import '../activity_info.dart';
 import '../activities/fillintheblanks.dart';
@@ -157,7 +156,7 @@ class _LevelCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                '${levelNumber(UserSession.cefrLevel)}',
+                UserSession.cefrLevel,
                 style: AppText.head(34, color: Colors.white),
               ),
             ],

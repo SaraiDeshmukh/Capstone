@@ -2,23 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'ds.dart';
 
-/// Children see "Level 1" to "Level 6". Teachers and parents see the CEFR name
-/// behind it (A1 to C2), which is what is saved.
+/// The CEFR levels, A1 to C2: what is saved, and what everyone sees.
 const List<String> kLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 int levelNumber(String cefr) => kLevels.indexOf(cefr) + 1;
 
-/// "Level 2" for A2. The space never breaks across two lines.
-String levelName(String cefr) {
-  final n = levelNumber(cefr);
-  return n == 0 ? cefr : 'Level\u00A0$n';
-}
-
-/// "A2 (Level 2)", for grown-ups.
-String levelNameForAdults(String cefr) {
-  final n = levelNumber(cefr);
-  return n == 0 ? cefr : '$cefr (Level\u00A0$n)';
-}
+/// The name of a level on screen.
+String levelName(String cefr) => cefr;
 
 /// What the level means, for grown-ups.
 String levelMeaning(String cefr) => switch (cefr) {

@@ -20,7 +20,7 @@ class StorySnippetsPage extends StatelessWidget {
     pool: cefrActivities,
     levelOf: (q) => q.level,
     idOf: (q) => q.passage,
-    sayAloud: (q) => [q.passage, FloLines.answerThis, q.question],
+    sayAloud: (q) => [q.passage],
     question:
         (_, q, round) => StoryQuestion(
           item: q,
@@ -73,6 +73,17 @@ class _StoryQuestionState extends State<StoryQuestion> {
   int _tried = 0;
   String _said = '';
 
+  /// True once the story has been read and the question is showing.
+  bool _asking = false;
+
+  void _show(bool question) {
+    Speaker.instance.stop();
+    setState(() => _asking = question);
+    if (question && Speaker.instance.autoRead.value) {
+      Speaker.instance.sayAll([FloLines.answerThis, widget.item.question]);
+    }
+  }
+
   @override
   void dispose() {
     _voice.dispose();
@@ -106,28 +117,42 @@ class _StoryQuestionState extends State<StoryQuestion> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        QuestionCard(
-          instruction: 'Read the story.',
-          say: [q.passage],
-          child: FollowText(q.passage, size: 24),
-        ),
-        const SizedBox(height: 12),
-        QuestionCard(
-          instruction: FloLines.answerThis,
-          say: [FloLines.answerThis, q.question],
-          color: AppColors.leafLight,
-          child: Text(
-            q.question,
-            style: AppText.passage(23, w: FontWeight.w800),
+        if (!_asking && !widget.answered) ...[
+          QuestionCard(
+            instruction: 'Read the story. Remember it!',
+            say: [q.passage],
+            child: FollowText(q.passage, size: 24),
           ),
-        ),
+          const SizedBox(height: 18),
+          AppButton(
+            'Show me the question',
+            icon: Icons.arrow_forward_rounded,
+            onTap: () => _show(true),
+          ),
+        ] else
+          QuestionCard(
+            instruction: FloLines.answerThis,
+            say: [FloLines.answerThis, q.question],
+            color: AppColors.leafLight,
+            child: Text(
+              q.question,
+              style: AppText.passage(23, w: FontWeight.w800),
+            ),
+          ),
         const SizedBox(height: 18),
-        if (!widget.answered) ...[
+        if (_asking && !widget.answered) ...[
           if (_tried > 0 && !_voice.isActive) ...[
             NoteBox(
-              'I got “$_said”. Look at the story again and have another go!',
+              'I got “$_said”. Think about the story and have another go!',
               icon: Icons.replay_rounded,
               color: AppColors.orangeLight,
+            ),
+            Center(
+              child: AppTextButton(
+                'Read the story again',
+                icon: Icons.menu_book_rounded,
+                onTap: () => _show(false),
+              ),
             ),
             const SizedBox(height: 16),
           ],

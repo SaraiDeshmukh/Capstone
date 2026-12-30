@@ -24,62 +24,192 @@
   <meta name="theme-color" content="#F5EFDD">
   <link rel="manifest" href="manifest.json">
 
-  <!-- Shown at once, while the app itself is still downloading. -->
+  <!-- Shown at once, while the app itself is still downloading: a paper pop-up
+       in crayon, at most three seconds long. -->
   <style>
+    @font-face { font-family: Crayon; src: url(data:font/woff2;base64,d09GMgABAAAAAA8sABEAAAAAF3wAAA7TAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbEBwaBmAAgTQIBgmCYREICqBYnDYBNgIkA2gLNgAEIAWDdgcgDAcb9xOjoo5yVi4g/jrBlLE5Dey1QgTKjZYXaSwUMUDG2OaaWShf+SOF+zj2IMMpaYQd2ghJZofnt9mDT0mXVApGotCCUq290xlR7HSliw53FeFFh8O2GXWeXHPs6OsDo5rnv7/Yuf+93UmsNU92og08kEADTK0JAkyo+fPp1U/eXZX54AmqPtgtPoDywLS7LSdZIVj4ICVzqj77HxZ8YP8TXBduQMHKzlTEDWJNGq+MT39Vg/7cr7TJ4T8H7AAtelD2jHl5yWxo/2yWk//vSoTC7NS4yrojskXVqk5tXaWosK7Cq9o2JDTrCGrclqYPvA3J6Rz4g4QcU9txAAYAPKcAB+spB4yhsagnxmCVZ2LvGffm4V7AAftD9VJ2QALI15IPAOw8+x7orWIAymYESdq2/zE4BDRg46C0/94PwCGCHKJZH/xfuwURKRROIU1XCzu3IZwIMiIAfpaYTg6LSr4AVKi1eqvD7d84q6sAAFHDeq8jV9Gp4fo7Xv3IEWzFnFmjQngcloeLg53lAAx9L42nwfPLQHdZzgqlbsBg2253wVaXU3AjC2ps0C/DdCKRq8N5VE3NwXXTacSqoLCqfJaXV0ZS0rRoUbRY1bL4XC1qb25ZRsj37G6F1sW0QbQMokfHujl2iJetad7SqdZ0ukyfj5LqESDQyqJOGfWdzMb9pw+p8y4DKUKpcGo54+RVL+NM88RikWv5oT1GHvLidDovh4LJjoszHWzABO1QGstihKjoUFY7BtLPxRWHpOLlzDjJW5Smn/M89M67YOA4xwpfJ3ftYmZnqowa3jrYAJfmvZdx6pezdN5oyuX0oRt9pJ6ZAAlZ7pYWKFGLkJ8j6C+wzcS3PBO4/JgNfwOswaGJQ5YfRNb1rWN3lhaxclilHCu9hEZmiWqLsqkm5SmrH/braKJZSC5xe8BoYMnHzafh017VxoT/lhz58XHfOLL3dkSk0+TiE/wCPqxkBGh5ffxt2/r1N/3s674Ey1qL7m0cST87bxyUFcmcLV1JQSg+Ihx3wweYnPhStbS2RM5N44Ibo2SvBLkQAozsGJnEuFYUCEmhVOSCXi0ct+6WKMoKNBpACz7OcuQm0jBW0OQw3cbMSgLCJKxvWYeI7OFwms7dTZnt2G4nEkZHofXMzqdSEedy+Wzu4uJMgLegweksiALsgu06GDCy5PxpxUCfRfPeFaLMyQKjnsoxsM5oLNkgUmo5It7t5v1EjIeK0cRM0zjI6KrTmXLEwdcj9FPCqoPjqRJsT3SK6KvT1DnH3NdRsJFcC6uqcDj5evfeFC+iIuzxPXfnuvfOZjMdutOg0cxlFPhUodMR3ffwsB7KrVOmdkyfLByZPKX5FYO6vgl3dya5WoBc16Vfcg7Kfuo4Xtq6DqSIx3Qya+6hoia33+AHwNqUev2xJPy/H5n3smMZTkO+1K1QeeeoxwNNA3Oxws1vry0UDnDUMJx6HBCKPe5iEj/jTiKemYaOlIBjykChFklCUC5ZfSGR6iJD1HT3NjX+Tq6PSyOjwYFrd2sh4ugQ2gekIx+dqX0jtyVFRDKrwS2OUnmmtsuRJPfKypX3T/al/ptJdXupZKofxhTr7PHJ6ZYE6Lq6ViK9ZE+88UrFbjuNC3j1E71AxE8IJVN8NZpOLTuGiccL06DjYzitgdnNU5wvNL2+Ki8p4zXh0jO1+dVEMIPxTf3J9oFH1C6Ua5LiiWDTz+mNcaZUcU2t7JIWWUwlOYZQmFx1vUKpynQ8nB1Y3I0ckeRabeBk9KycyFMLgZCpIDNuheqyyngGGibOGmNRcm4d3U8JgvtNkhyhOF1OSYtaSWF1ohBOTsNTyvLPoXY1gfJdC2ecUHqtLhoUCz8f61ZtiVbxwN427hqG3iroaM3MpioUxdmHy9enAauXBVDaR+RIdrVVK4dMiYF15reJZtdjtlNZVlCY4z75xIaMxyRfnhGKJ4+UHoGISsJM7R9HggCROrt5I4oa4NipWEHpbnGcU42+5rz4sBiz+iPVeia9pbUUCeO7hKA1I/+c1ToC5J8oRtR8ClNEOvwhzmtjYuLZ33kT8uX5zIXr8vPM6aSFc//naw1THtVGjeJ2eZjoOyzbs4YhgSiQ5mjs+SXcn4M1LO2H4IdxnCBs7LFM2FrNdg6+AjGOx6oCpmnHSU5dNEGjNqiCIEgRiBuq2JXji7nwYJqli6G1XBjf/q/B7a+UGGnFMreWuu/p64fTe4q6mss3hqsKF1oGdtXWCRk0Nbj3Apf24D0hYbfFbuO71VpZ1ecxoTFz73HwwwqNH/IxmNvu5BEUL0ZFo8xqwgjjEdYy9iKsgf/fZ+VE8kJAygkZu0AHvAlZjX0Qj2dxrNcW+k0UdTwrgU9kadkfsruw+ulGxiy6EjXw8Hu4BBqUYYXoQYKbleM0WFhnvKSw8gjDv8gVVkN+nIe6XSuk0e+Dkag7f2sWkSnk0+y1j0wRwEO/4Q6/RbG+t5fKOjL3OoOLXzhHDOCqsa76pPbaJ1T6m0zihcST2dy824vhj4Q/lUFz+EpSjOi/T+dKMshCpVAk/br2UWYPvYu6dta1h+7chLHBmw8yDLBaYzF8SE5Tv+iiGczyEuSEWQMLaGjwqZWRLDn9854DPZ/S8WQBEyFR3aYgl3/LhdpZKc7H6HkcQN10jir8/SrbcH+QvMD8loCRS3V5lbnObB3/Cl3H+Yp+BPT+VkwzsgNSjKGyXf12fl9BCyNYmJt2GhVJSzDsjpuiRspDVMY3nfIPbIOqqIbe/tIzWlLcyt5TeKhgr/GXVgxmAw5iI3My8w2kksef3/VzVjHGwbq9utlwXU1EFd5ceR6xDlH0L90v20msHGSgfj3zY03umvImh89hsAmoV1/XKhURfJgR5AH0rSm1jHjo+YeOS/EXVpba4R+OL4iJvGiy4escbOudEmwOKSyedtLdEq9aufPfQhIj64tbuSiSMnu04iv+CJODwp9d3HI4jwJ0Z2dxq9hvyonmMxT/ZphwEZwMh4LQNs+8iYF+Zj+BpeTzz7t0SZ4+MJJhT0ex+KU10x9M9+SHBRuEgVxX+f623ZvW72s9bJKnKe/fFsFhUup9UkW9tslTV+du1jYqJC5R5OGrYPJz6lfG53M+YxFQLPHvS6yK9iP0LuZWxoWslIqAe2Dng09519kaB4oO18QKtte3Zcp8Dbd6ghUbsYSrP5Vxg3CqKiBzOcoaSqk8BOUus6/Qq6xiijzV0ZCZ127w2TXgh5VcDFNQbLKZLfkWNrIONYLcYF/L253f5M7Rc7bw6RcE3O9sLqoisrFF3GZAY4JcT2J4MLJJ6wstFDQ2FGa8TcGLm2Zvr2rT1OO/GShN5Tp9hjpBkuAi4ZZvO3doTMoob5Y6bfKaIiPfJ3cLQFn2zlN88vEfP98iZq380Wee0K5jWsNbVb1ebyfJvvQhRT4kIdJojhezSRqU0Nk4MBbapHNXZzSN3qJWkzrbcUssO1Yjoc9TuH1WWYyh19aQU9lR3d3CjxMUUjrG46vjLJfiARaLT/Gia7H1BKAw8cY40UUW4rJ+HhkUK+4Q9Ob+32e5sX2ubDq/LWRv1pP+eD2VSjvWM1phVq7IDwopxJn62b9nD7rHNAmfodNq0U2Guvtq5+27ZMfjmz+5EjrDYCKwex2kBFbnnje0Bitai00JFyDu/remfcwDRulzeTX1ZZguzDgqg5yGhoyZ8o/XIv5H4r34aQB7bajgXhe7dPRzPz7FfYT9EOMO8hHMuFT28Hf4Aum8XIGbpR1mX+deZh+jTeIC4LIGtSD8UHSe3UagPXqPgUFZ8lsXqmJY3EsV79i3ZjfcvFu2FBxHIi/4WVZLjbPEzRFXrEn57irhUh8usmlK5cfV+EXhW9I9Gj+X0KptMVxjbIw/qcvvY0A26s28UXGLvHqCxslxyeYYt/bR6HShXP4mj/PGfwmAcihJR/YFeKTgv/gQ0prfgsra5nll0doerLktrFC9yaVgWFb6IYbG5uHvL/qm4ER+lMvVWdWbFa9SdrldhiJZPQfzIh1POYULgkYvZYJDebjwYRFr6+DlWdesYYpT2nShcnrSc6ahzndm3dQ1T3PjSctIv+3QC/s1aXG11VhvKte2+Xzt2oq+kcExm6LXFWrQg/5v5KNKJ6eO1IMcqwjhD9m1P5pwty7JYJik+M68Oypv1cdnL+JJp7bCWYrSdvagoxGJE+MaSjclUv1qpzJI+GeMQ/1w+nsyld52BuAQ84X3uDiqjZ/7cXX8x0lv69Q4mQsVQodQHgSfueNrK4V0XfUgNbmMTWIeV0JsCJeg7yeOYgIE2Uv/+1SKfDpyhPM9eXRRBg1A7/XwVlkdhZXKxpVf8bB2LMmSpIK1LCSOQarl76N33Q9k+YbwzkBupNTUJtoWy0dXL84wRHUmb8Rhu+HkZB67s2MwvMm+Zrz4XIsCiqPX4IfQDh1cIbn//HYqlegjryEOgl+45WNlPa31i64Tyusp56QliLFSNlveSxzujJZrvZo7jnVREJX4TUin4PaRNqHk55VzN/J1eCvmczIigh5HxPVkHdeA7sW0ov0k2sBEg5D7MV8OdUOTYBbWHaFSZ3GooidlbgqgsnkBBEBXgAGrJO/lxy4EMADAgC+fpUkbSeW/YTIxAAAAnrl8uhQAAJ7V1a78/96/96OPrFoAAAYc6CT+Y+HQv4RoNRGfj9MZbj4DrhPgJ2Aa8xp+v8cRqNXHWf2+nXz51trOBeK6Y77pAcB3KUD1MkuLAa+3ouY+DXmUYLnGV89raSXAjtfRy7m6cw8rrh+tovngl3Pth/CoCigEWwe30KoErWYh31no+pkRGLqfR+CIQY1AfKG/img2gsRN069AkWQSmFab36HX6lwAlZsIRPIY5cqlI+JxqxEu+QoxfWFYtQi5JpCW8qcd+6hVtXd5+3UKqpvCrTOVXRlhIIYwpl+0OxtRO8VMfNQqQKVdQOpAmZmbMAkS7itdiu7dINKc9oZqz1UQ26ef+HBnWrcJjhwKZ/VxZWtz6BwEkTJ5qhDBfDifkV4pvflsQon01ItNgVxRyJYPeXqTAqVIooVWGw3+z6gCYis=) format('woff2'); }
     html, body { margin: 0; height: 100%; background: #F5EFDD; }
-    #loading {
-      position: fixed; inset: 0; z-index: 10;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
-      background: #F5EFDD; color: #322C21;
-      font: 800 20px/1.4 Nunito, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-      transition: opacity .25s;
-    }
+    #loading { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #BFE0F2; transition: opacity .3s; }
     #loading.done { opacity: 0; pointer-events: none; }
-    #loading svg { width: 193px; height: 150px; }
-    #loading .bar {
-      width: 200px; height: 14px; border: 2px solid #322C21; border-radius: 14px;
-      background: #FCFAF2; overflow: hidden;
-    }
-    #loading .bar::before {
-      content: ""; display: block; width: 40%; height: 100%; background: #6CC48A;
-      animation: slide 1.5s ease-in-out infinite alternate;
-    }
-    @keyframes slide { from { transform: translateX(0) } to { transform: translateX(150%) } }
-    @media (prefers-reduced-motion: reduce) {
-      #loading .bar::before { width: 100%; animation: none; }
-    }
-    #slow { visibility: hidden; font-size: 17px; font-weight: 600; max-width: 320px; }
+    #loading canvas, #loading .flo { position: absolute; left: 0; top: 0; }
+    #loading .flo svg { display: block; width: 100%; height: auto; overflow: visible; }
+    #loading .arm { display: none; }
+    #loading .wave { transform-box: view-box; transform-origin: 0 0; }
+    #loading .words { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; perspective: 900px; }
+    #loading .words canvas { position: static; }
+    #wait { position: absolute; left: 50%; bottom: 20px; width: 34px; height: 34px; margin-left: -17px; box-sizing: border-box; border: 4px solid rgba(255,255,255,.55); border-top-color: #fff; border-radius: 50%; animation: turn .9s linear infinite; display: none; }
+    #wait.show { display: block; }
+    @keyframes turn { to { transform: rotate(360deg) } }
+    #slow { position: absolute; left: 16px; right: 16px; bottom: 66px; margin: auto; max-width: 320px; padding: 10px 14px; visibility: hidden; text-align: center; background: #FCFAF2; color: #322C21; border: 2px solid #322C21; border-radius: 14px; font: 600 16px/1.4 Nunito, "Segoe UI", system-ui, sans-serif; }
     #slow.show { visibility: visible; }
+    @media (prefers-reduced-motion: reduce) { #wait { animation: none; } }
   </style>
 </head>
 <body>
-  <div id="loading" role="status">
-    <svg viewBox="90 90 900 700" aria-hidden="true" fill="none" stroke="#32312F"
-         stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M293 612H787L881 759H200Z" fill="#FFED95"/>
-      <circle cx="540" cy="363" r="152" fill="#FFDFCB"/>
-      <path d="M546 208Q526 190 528 158"/>
-      <path d="M455 360q25 20 50 0M575 360q25 20 50 0"/>
-      <path d="M293 355L509 430V612H293ZM787 355L572 430V612H787ZM509 430H572V612H509Z" fill="#C5E2F6"/>
-      <ellipse cx="292" cy="494" rx="39" ry="45" fill="#FFDFCB"/>
-      <ellipse cx="788" cy="494" rx="39" ry="45" fill="#FFDFCB"/>
-    </svg>
-    <div>Getting your books ready…</div>
-    <div class="bar"></div>
+  <div id="loading" role="status" aria-label="ReadFlow is loading. Hi, I’m Flo, your reading buddy.">
+    <div id="wait"></div>
     <div id="slow">This is taking a while. Check your internet connection, or reload the page.</div>
   </div>
   <script>
     (function () {
-      var loading = document.getElementById('loading');
-      var slow = setTimeout(function () {
-        document.getElementById('slow').classList.add('show');
-      }, 25000);
-      window.addEventListener('flutter-first-frame', function () {
-        clearTimeout(slow);
-        loading.classList.add('done');
-        setTimeout(function () { loading.remove(); }, 300);
-      });
+      var box = document.getElementById('loading'), wait = document.getElementById('wait');
+      var ready = false, over = false, gone = false;
+      var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var slow = setTimeout(function () { document.getElementById('slow').classList.add('show'); }, 25000);
+      // The pop-up ends at 2.7 seconds and fades by 3. If the app needs longer,
+      // the last picture stays with a turning circle.
+      function leave() {
+        if (gone || !ready || !over) return;
+        gone = true; clearTimeout(slow); box.classList.add('done');
+        setTimeout(function () { box.remove(); }, 300);
+      }
+      setTimeout(function () { over = true; if (!ready) wait.classList.add('show'); leave(); }, still ? 800 : 2700);
+      window.addEventListener('flutter-first-frame', function () { ready = true; leave(); });
+
+      try { draw(); } catch (e) { console.warn(e); }
+
+      function draw() {
+        var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var seed = 7;
+        function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+        function sheet(w, h) {
+          var c = document.createElement('canvas');
+          c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+          c.style.width = w + 'px'; c.style.height = h + 'px';
+          var g = c.getContext('2d'); g.scale(dpr, dpr); g.lineCap = g.lineJoin = 'round';
+          return [c, g];
+        }
+        // Colours a shape in like a child would: a pale wash, slanted strokes
+        // that miss bits of paper, and a wobbly outline in a darker shade.
+        function crayon(g, w, h, path, fill, edge, tilt) {
+          g.save(); path(g); g.fillStyle = fill; g.globalAlpha = .72; g.fill(); g.clip();
+          var r = Math.hypot(w, h);
+          g.translate(w / 2, h / 2); g.rotate(tilt || -.7);
+          for (var pass = 0; pass < 3; pass++) {
+            g.strokeStyle = pass == 1 ? '#fff' : pass == 2 ? edge : fill;
+            g.globalAlpha = pass == 1 ? .28 : pass == 2 ? .16 : .8;
+            for (var y = -r / 2; y < r / 2; y += pass ? 11 : 5) {
+              g.lineWidth = pass ? 2 + rand() * 2 : 4 + rand() * 3;
+              g.beginPath(); g.moveTo(-r / 2, y + rand() * 6 - 3);
+              for (var x = -r / 2 + 40; x <= r / 2 + 40; x += 40) g.lineTo(x, y + rand() * 7 - 3.5);
+              g.stroke();
+            }
+          }
+          g.restore();
+          if (edge) {
+            g.save(); g.strokeStyle = edge; g.lineWidth = 2.4;
+            for (var i = 0; i < 2; i++) {
+              g.globalAlpha = .6; g.save(); g.translate(rand() * 3 - 1.5, rand() * 3 - 1.5); path(g); g.stroke(); g.restore();
+            }
+            g.restore();
+          }
+        }
+        // Specks where the wax did not reach the paper.
+        function grain(c, g) {
+          g.save(); g.globalCompositeOperation = 'source-atop';
+          var w = c.width / dpr, h = c.height / dpr;
+          for (var i = 0, n = w * h / 45; i < n; i++) {
+            g.fillStyle = rand() < .7 ? 'rgba(255,255,255,.5)' : 'rgba(50,44,33,.12)';
+            g.fillRect(rand() * w, rand() * h, 1.4, 1.4);
+          }
+          g.restore();
+        }
+        function add(c, x, y, z) {
+          c.style.left = x + 'px'; c.style.top = y + 'px'; c.style.zIndex = z; box.appendChild(c); return c;
+        }
+        // Moves in little steps, like paper being pushed by hand.
+        function move(el, frames, ms, delay, steps) {
+          if (still || !el.animate) return;
+          el.animate(frames, { duration: ms, delay: delay, fill: 'both', easing: 'steps(' + (steps || 7) + ', end)' });
+        }
+
+        var sky = sheet(W, H);
+        crayon(sky[1], W, H, function (g) { g.beginPath(); g.rect(-5, -5, W + 10, H + 10); }, '#AFD8F0', null, -.55);
+        grain(sky[0], sky[1]); add(sky[0], 0, 0, 0);
+
+        var r = Math.min(W, H) * .09, sun = sheet(r * 3, r * 3);
+        crayon(sun[1], r * 3, r * 3, function (g) { g.beginPath(); g.arc(r * 1.5, r * 1.5, r, 0, 7); }, '#F6C633', '#C98F14', .5);
+        grain(sun[0], sun[1]);
+        move(add(sun[0], W - r * 2.6, r * -.2, 1), [{ transform: 'translateY(' + H * .7 + 'px)' }, { transform: 'none' }], 600, 350);
+
+        [[.04, .05, 1], [.34, .015, .7]].forEach(function (d, i) {
+          var s = Math.max(.75, Math.min(1.5, W / 800)) * d[2], w = 180 * s, h = 90 * s, cl = sheet(w, h);
+          crayon(cl[1], w, h, function (g) {
+            g.beginPath(); g.save(); g.scale(s, s); g.moveTo(20, 76);
+            g.bezierCurveTo(0, 70, 4, 38, 36, 40); g.bezierCurveTo(36, 6, 92, -2, 108, 26);
+            g.bezierCurveTo(128, 12, 160, 26, 152, 48); g.bezierCurveTo(178, 50, 176, 80, 150, 76);
+            g.closePath(); g.restore();
+          }, '#FDFBF4', '#7FA9C4', .4);
+          grain(cl[0], cl[1]);
+          move(add(cl[0], W * d[0], H * d[1], 1), [{ transform: 'translateX(' + (i ? W : -W) * .6 + 'px)' }, { transform: 'none' }], 600, 300 + i * 120);
+        });
+
+        // Three rows of hills that stand up from the bottom of the page.
+        [['#A9D8B4', '#6FAE80', .64, 1, -.9], ['#6CC08A', '#3E8E5C', .76, 2, .6], ['#3F9A62', '#2A6E44', .87, 5, -.5]].forEach(function (d, i) {
+          var h = H * (1 - d[2]) + 60, hill = sheet(W, h);
+          var shape = function (g) {
+            g.beginPath(); g.moveTo(-10, h + 10); g.lineTo(-10, 55);
+            g.bezierCurveTo(W * .15, i == 1 ? 60 : 0, W * .3, 10, W * .48, 45);
+            g.bezierCurveTo(W * .68, i == 2 ? 60 : 85, W * .8, i == 1 ? -5 : 20, W + 10, 30);
+            g.lineTo(W + 10, h + 10); g.closePath();
+          };
+          // Solid paper first, so that nothing behind a hill shows through.
+          shape(hill[1]); hill[1].fillStyle = d[0]; hill[1].fill();
+          crayon(hill[1], W, h, shape, d[0], d[1], d[4]);
+          grain(hill[0], hill[1]);
+          hill[0].style.transformOrigin = '50% 100%';
+          move(add(hill[0], 0, H - h, d[3]), [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.07)', offset: .7 }, { transform: 'scaleY(1)' }], 450, 100 + i * 130, 6);
+        });
+
+        // Flo, on a striped stick, comes up from behind the hills.
+        var S = Math.min(W * .82, H * .5, 430), top = H * .56 - S * .39;
+        var actor = document.createElement('div'); actor.style.cssText = 'position:absolute;inset:0;z-index:3';
+        var sw = S * .045, sh = H - top, stick = sheet(sw + 8, sh);
+        crayon(stick[1], sw + 8, sh, function (g) { g.beginPath(); g.rect(4, 0, sw, sh + 5); }, '#FDFBF4', '#8C7F63', .1);
+        for (var y = 0; y < sh; y += 34) {
+          crayon(stick[1], sw + 8, sh, function (g) { g.beginPath(); g.moveTo(4, y + 14); g.lineTo(4 + sw, y); g.lineTo(4 + sw, y + 15); g.lineTo(4, y + 29); g.closePath(); }, '#D8513F', null, .9);
+        }
+        grain(stick[0], stick[1]);
+        stick[0].style.cssText += ';position:absolute;left:' + (W / 2 - sw / 2 - 4) + 'px;top:' + (top + S * .6) + 'px';
+        actor.appendChild(stick[0]);
+        var flo = document.createElement('div'); flo.className = 'flo';
+        flo.style.cssText = 'left:' + (W - S) / 2 + 'px;top:' + top + 'px;width:' + S + 'px';
+        flo.innerHTML = '<svg viewBox="90 90 900 700" aria-hidden="true" stroke="#32312F" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><g fill="rgba(50,44,33,.2)" stroke="rgba(50,44,33,.2)" stroke-width="62" transform="translate(12 16)"><path d="M293 612H787L881 759H200Z"/><path d="M388 363a152 152 0 1 0 304 0a152 152 0 1 0 -304 0"/><path d="M293 355L509 430V612H293Z"/><path d="M787 355L572 430V612H787Z"/><path d="M509 430H572V612H509Z"/><path d="M253 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0"/><path d="M749 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0"/></g><g fill="none" stroke="#fff" stroke-width="64"><path d="M293 612H787L881 759H200Z"/><path d="M388 363a152 152 0 1 0 304 0a152 152 0 1 0 -304 0"/><path d="M293 355L509 430V612H293Z"/><path d="M787 355L572 430V612H787Z"/><path d="M509 430H572V612H509Z"/><path d="M253 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0"/><path d="M749 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0"/><path d="M546 208Q526 190 528 158"/></g><path d="M293 612H787L881 759H200Z" fill="#FFED95"/><path d="M388 363a152 152 0 1 0 304 0a152 152 0 1 0 -304 0" fill="#FFDFCB"/><path d="M546 208Q526 190 528 158" fill="none"/><path d="M453 368q27 -34 54 0M573 368q27 -34 54 0" fill="none"/><g class="arm"><path d="M764 560C850 566 872 500 872 418" fill="none" stroke="#fff" stroke-width="106"/><g transform="translate(872 420) rotate(4) scale(.72)"><g class="wave"><line x1="-2" y1="-34" x2="-2" y2="-74" stroke="#fff" stroke-width="192" stroke-linecap="round"/><line x1="-33" y1="-88" x2="-60" y2="-156" stroke="#fff" stroke-width="136" stroke-linecap="round"/><line x1="-11" y1="-100" x2="-21" y2="-181" stroke="#fff" stroke-width="137" stroke-linecap="round"/><line x1="17" y1="-98" x2="27" y2="-175" stroke="#fff" stroke-width="137" stroke-linecap="round"/><line x1="40" y1="-82" x2="68" y2="-141" stroke="#fff" stroke-width="134" stroke-linecap="round"/><line x1="-32" y1="-38" x2="-97" y2="-84" stroke="#fff" stroke-width="137" stroke-linecap="round"/></g></g><path d="M764 560C850 566 872 500 872 418" fill="none" stroke="#32312F" stroke-width="62"/><path d="M764 560C850 566 872 500 872 418" fill="none" stroke="#FFDFCB" stroke-width="28"/><g transform="translate(872 420) rotate(4) scale(.72)"><g class="wave"><line x1="-2" y1="-34" x2="-2" y2="-74" stroke="#32312F" stroke-width="130" stroke-linecap="round"/><line x1="-33" y1="-88" x2="-60" y2="-156" stroke="#32312F" stroke-width="74" stroke-linecap="round"/><line x1="-11" y1="-100" x2="-21" y2="-181" stroke="#32312F" stroke-width="75" stroke-linecap="round"/><line x1="17" y1="-98" x2="27" y2="-175" stroke="#32312F" stroke-width="75" stroke-linecap="round"/><line x1="40" y1="-82" x2="68" y2="-141" stroke="#32312F" stroke-width="72" stroke-linecap="round"/><line x1="-32" y1="-38" x2="-97" y2="-84" stroke="#32312F" stroke-width="75" stroke-linecap="round"/><line x1="-2" y1="-34" x2="-2" y2="-74" stroke="#FFDFCB" stroke-width="84" stroke-linecap="round"/><line x1="-33" y1="-88" x2="-60" y2="-156" stroke="#FFDFCB" stroke-width="28" stroke-linecap="round"/><line x1="-11" y1="-100" x2="-21" y2="-181" stroke="#FFDFCB" stroke-width="29" stroke-linecap="round"/><line x1="17" y1="-98" x2="27" y2="-175" stroke="#FFDFCB" stroke-width="29" stroke-linecap="round"/><line x1="40" y1="-82" x2="68" y2="-141" stroke="#FFDFCB" stroke-width="26" stroke-linecap="round"/><line x1="-32" y1="-38" x2="-97" y2="-84" stroke="#FFDFCB" stroke-width="29" stroke-linecap="round"/></g></g></g><path d="M293 355L509 430V612H293Z" fill="#C5E2F6"/><path d="M253 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0" fill="#FFDFCB"/><path d="M787 355L572 430V612H787Z" fill="#C5E2F6"/><g class="rest"><path d="M749 494a39 45 0 1 0 78 0a39 45 0 1 0 -78 0" fill="#FFDFCB"/></g><path d="M509 430H572V612H509Z" fill="#C5E2F6"/></svg>';
+        actor.appendChild(flo); box.appendChild(actor);
+        move(actor, [{ transform: 'translateY(' + H * .8 + 'px) rotate(-10deg)' }, { transform: 'translateY(' + -H * .03 + 'px) rotate(4deg)', offset: .75 }, { transform: 'none' }], 900, 550, 9);
+        setTimeout(function () {
+          flo.querySelector('.arm').style.display = 'inline';
+          flo.querySelector('.rest').style.display = 'none';
+          Array.prototype.forEach.call(flo.querySelectorAll('.wave'), function (el) {
+            if (!still && el.animate) el.animate([{ transform: 'rotate(-24deg)' }, { transform: 'rotate(24deg)' }], { duration: 300, iterations: 8, direction: 'alternate', easing: 'steps(4, end)' });
+          });
+        }, still ? 0 : 1300);
+
+        // The words, on three slips of paper that flip up.
+        var words = document.createElement('div'); words.className = 'words'; words.style.zIndex = 4;
+        words.style.top = Math.max(H * .09, 40) + 'px';
+        box.appendChild(words);
+        var size = Math.min(W * .1, H * .055, 52);
+        function slips() {
+          [['Hi, I’m Flo!', 1, '#FDFBF4', '#8C7F63', '#322C21', -2.5], ['Your reading buddy.', .72, '#FDFBF4', '#8C7F63', '#322C21', 1.6], ['Ready to read?', .72, '#B9532F', '#7A2E12', '#fff', -1.2]].forEach(function (d, i) {
+            var px = size * d[1], font = '400 ' + px + 'px Crayon, "Comic Sans MS", cursive';
+            var m = document.createElement('canvas').getContext('2d'); m.font = font;
+            var w = m.measureText(d[0]).width + px * 1.3, h = px * 1.7, slip = sheet(w, h), g = slip[1];
+            crayon(g, w, h, function (g) { g.beginPath(); g.rect(3, 3, w - 6, h - 6); }, d[2], d[3], -.3);
+            g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = d[4];
+            g.fillText(d[0], w / 2, h / 2); g.globalAlpha = .5; g.fillText(d[0], w / 2 + .8, h / 2 + .6); g.globalAlpha = 1;
+            grain(slip[0], g);
+            slip[0].style.transform = 'rotate(' + d[5] + 'deg)';
+            slip[0].style.transformOrigin = '50% 0';
+            words.appendChild(slip[0]);
+            move(slip[0], [{ transform: 'rotateX(-95deg) rotate(' + d[5] + 'deg)', opacity: 0 }, { opacity: 1, offset: .05 }, { transform: 'rotateX(24deg) rotate(' + d[5] + 'deg)', offset: .7 }, { transform: 'rotate(' + d[5] + 'deg)', opacity: 1 }], 350, 1150 + i * 320, 6);
+          });
+        }
+        // Waits a moment for the lettering, but never holds the show up.
+        var made = false, once = function () { if (!made) { made = true; slips(); } };
+        if (document.fonts && document.fonts.load) document.fonts.load('40px Crayon').then(once, once);
+        setTimeout(once, 300);
+      }
     })();
   </script>
 

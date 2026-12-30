@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/local/user_session.dart';
 import '../../../core/theme/ds.dart';
@@ -83,10 +84,38 @@ class _DashboardTabsState extends State<DashboardTabs> {
   );
 }
 
-/// Flo keeps a child company while something loads.
-class LoadingPage extends StatelessWidget {
-  const LoadingPage({super.key, this.text = 'Getting your books ready…'});
-  final String text;
+/// Flo keeps a child company while something loads. Teachers, and anyone not
+/// yet known to be a child, only see the turning circle.
+class LoadingPage extends StatefulWidget {
+  const LoadingPage({super.key});
+
+  @override
+  State<LoadingPage> createState() => _LoadingPageState();
+}
+
+class _LoadingPageState extends State<LoadingPage> {
+  bool _child = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  /// The role that was saved on this device the last time this account was
+  /// used.
+  Future<void> _check() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted && prefs.getString('role_$uid') == 'student') {
+        setState(() => _child = true);
+      }
+    } catch (e) {
+      debugPrint('LoadingPage: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -95,10 +124,15 @@ class LoadingPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Flo(size: 150, eyes: FloEyes.reading),
-          const SizedBox(height: 18),
-          Text(text, style: AppText.body(20, w: FontWeight.w800)),
-          const SizedBox(height: 18),
+          if (_child) ...[
+            const Flo(size: 150, eyes: FloEyes.reading),
+            const SizedBox(height: 18),
+            Text(
+              'Getting your books ready…',
+              style: AppText.body(20, w: FontWeight.w800),
+            ),
+            const SizedBox(height: 18),
+          ],
           const SizedBox.square(
             dimension: 32,
             child: CircularProgressIndicator(

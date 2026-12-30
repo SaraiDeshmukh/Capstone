@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/utils/links.dart';
 import '../../../core/widgets/flo.dart';
-import '../../../core/widgets/picture.dart';
 
 /// The first page, for people who are not signed in.
 class LandingPage extends StatelessWidget {
@@ -24,11 +23,7 @@ class LandingPage extends StatelessWidget {
               child: Stack(
                 children: [
                   // Behind everything, so no colour shows through the buttons.
-                  const Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: _CirclesPainter()),
-                    ),
-                  ),
+                  const Positioned.fill(child: IgnorePointer(child: _Bobs())),
                   SafeArea(
                     child: PageWidth(
                       max: 1080,
@@ -39,19 +34,14 @@ class LandingPage extends StatelessWidget {
                           children: [
                             const _TopBar(),
                             SizedBox(height: wide ? 56 : 28),
-                            if (wide)
-                              const Row(
-                                children: [
-                                  Expanded(flex: 6, child: _Hero(big: true)),
-                                  SizedBox(width: 48),
-                                  Expanded(flex: 5, child: _PictureCards()),
-                                ],
-                              )
-                            else ...[
-                              const _Hero(big: false),
-                              const SizedBox(height: 40),
-                              const _PictureCards(),
-                            ],
+                            Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 660,
+                                ),
+                                child: _Hero(big: wide),
+                              ),
+                            ),
                             const SizedBox(height: 56),
                             Text(
                               'Made with care for every kind of reader.\n'
@@ -218,85 +208,76 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// Four cards that show what children do here.
-class _PictureCards extends StatelessWidget {
-  const _PictureCards();
-
-  static const _cards = [
-    ('act_read', 'Read out loud', AppColors.sky, -0.03),
-    ('act_story', 'Solve tiny stories', AppColors.leaf, 0.025),
-    ('act_jumble', 'Play word games', AppColors.lilac, 0.02),
-    ('badge_trophy', 'Win badges', AppColors.sun, -0.025),
-  ];
+/// Soft circles that bob up and down behind the words and buttons.
+class _Bobs extends StatefulWidget {
+  const _Bobs();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: LayoutBuilder(
-        builder: (_, box) {
-          final width = (box.maxWidth - 18) / 2;
-          return Wrap(
-            spacing: 18,
-            runSpacing: 14,
-            children: [
-              for (final (picture, text, color, turn) in _cards)
-                Transform.rotate(
-                  angle: turn,
-                  child: PopBox(
-                    width: width,
-                    color: color,
-                    depth: 6,
-                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 100,
-                          height: 100,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(color: AppColors.ink, width: 2),
-                          ),
-                          child: Picture(picture, size: 74),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          text,
-                          textAlign: TextAlign.center,
-                          style: AppText.head(18),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ),
-  );
+  State<_Bobs> createState() => _BobsState();
 }
 
-/// Three quiet circles.
-class _CirclesPainter extends CustomPainter {
-  const _CirclesPainter();
+class _BobsState extends State<_Bobs> with SingleTickerProviderStateMixin {
+  late final _time = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  );
 
   @override
-  void paint(Canvas canvas, Size size) {
-    void circle(double x, double y, double r, Color color) => canvas.drawCircle(
-      Offset(x, y),
-      r,
-      Paint()..color = color.withOpacity(0.22),
-    );
-    final r = min(size.width, 900.0);
-    canvas.clipRect(Offset.zero & size);
-    circle(size.width, 40, r * 0.24, AppColors.sun);
-    circle(0, size.height * 0.52, r * 0.18, AppColors.leaf);
-    circle(size.width, size.height * 0.94, r * 0.2, AppColors.sky);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // They stay still for anyone who asked the device for less movement.
+    if (MediaQuery.of(context).disableAnimations) {
+      _time.stop();
+    } else if (!_time.isAnimating) {
+      _time.repeat();
+    }
   }
 
   @override
-  bool shouldRepaint(_CirclesPainter old) => false;
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: CustomPaint(painter: _BobsPainter(_time)));
+}
+
+class _BobsPainter extends CustomPainter {
+  _BobsPainter(this.time) : super(repaint: time);
+  final Animation<double> time;
+
+  /// Where each circle is (as a part of the page), its size and colour.
+  static const _circles = [
+    (0.96, 0.05, 150.0, AppColors.sun),
+    (0.03, 0.14, 74.0, AppColors.salmon),
+    (0.80, 0.24, 46.0, AppColors.leaf),
+    (0.10, 0.36, 40.0, AppColors.sky),
+    (0.97, 0.43, 96.0, AppColors.lilac),
+    (0.02, 0.57, 130.0, AppColors.leaf),
+    (0.72, 0.63, 58.0, AppColors.orange),
+    (0.20, 0.74, 64.0, AppColors.sun),
+    (0.95, 0.80, 120.0, AppColors.sky),
+    (0.06, 0.93, 90.0, AppColors.lilac),
+    (0.55, 0.96, 44.0, AppColors.salmon),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final scale = (size.width / 900).clamp(0.65, 1.0);
+    for (final (i, (x, y, across, color)) in _circles.indexed) {
+      // Each one starts somewhere else in its bob, and some go round twice.
+      final a = 2 * pi * (time.value * (i.isEven ? 1 : 2) + i * 0.29);
+      canvas.drawCircle(
+        Offset(x * size.width + cos(a) * 6, y * size.height + sin(a) * 16),
+        across * scale / 2,
+        Paint()..color = color.withOpacity(0.28),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BobsPainter old) => false;
 }

@@ -253,13 +253,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 if (auth.hasPassword &&
                     FirebaseAuthProvider.isPhoneAccount(email)) ...[
                   Text(
-                    "Without a grown-up's email, you won't be able to reset "
-                    'the password if you forget it.',
+                    'Without ${teacher ? 'an' : "a grown-up's"} email, you '
+                    "won't be able to reset the password if you forget it.",
                     style: AppText.body(16),
                   ),
                   const SizedBox(height: 8),
                   AppButton.outline(
-                    "Add a grown-up's email",
+                    teacher ? 'Add an email' : "Add a grown-up's email",
                     icon: Icons.mail_outline_rounded,
                     onTap:
                         () => showDialog(
@@ -272,7 +272,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 if (auth.hasPassword && !auth.hasGoogle) ...[
                   Text(
                     FirebaseAuthProvider.isPhoneAccount(email)
-                        ? 'You can also add a grown-up\'s Google account.'
+                        ? 'You can also add '
+                            '${teacher ? 'a' : "a grown-up's"} Google account.'
                         : 'You can also sign in with Google.',
                     style: AppText.body(16),
                   ),
@@ -531,7 +532,7 @@ class _EmailDialogState extends State<_EmailDialog> {
   Widget build(BuildContext context) {
     final busy = context.watch<FirebaseAuthProvider>().loading;
     return AppDialog(
-      title: "Add a grown-up's email",
+      title: UserSession.isTeacher ? 'Add an email' : "Add a grown-up's email",
       children: [
         if (_sent) ...[
           NoteBox(

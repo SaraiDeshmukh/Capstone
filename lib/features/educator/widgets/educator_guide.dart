@@ -408,7 +408,7 @@ class EducatorHelp extends StatelessWidget {
     ),
     (
       'What do the levels mean?',
-      'Children see Level 1 to Level 6. These are the CEFR levels: A1 is '
+      'They are the CEFR levels, A1 to C2: A1 is '
           'beginner, A2 elementary, B1 intermediate, B2 upper intermediate, '
           'C1 advanced and C2 mastery. A child moves up when all five skills '
           'reach 80%, counting the last five rounds of each skill.',

@@ -433,7 +433,7 @@ class _StudentCard extends StatelessWidget {
             ? null
             : '${student.games} ${student.games == 1 ? 'game' : 'games'}';
     return AppCard(
-      label: '${student.name}, ${levelNameForAdults(student.level)}. $here',
+      label: '${student.name}, ${levelName(student.level)}. $here',
       padding: const EdgeInsets.all(12),
       onTap: onTap,
       child: Row(
@@ -470,7 +470,7 @@ class _StudentCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      levelNameForAdults(student.level),
+                      levelName(student.level),
                       style: AppText.fine(
                         15,
                         color: AppColors.ink,

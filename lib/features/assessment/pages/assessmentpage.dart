@@ -342,6 +342,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
             onDone: _answered,
           ),
           AssessmentPart.story => StoryQuestion(
+            key: ValueKey(_stories[i].passage),
             item: _stories[i],
             answered: false,
             onAnswer: (ok) => _answered(ok ? 1 : 0),
