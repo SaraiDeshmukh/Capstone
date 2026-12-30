@@ -5,6 +5,7 @@ import '../../../core/services/speech/voice_recorder.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/utils/string_similarity.dart';
 import '../../../core/widgets/voice_panel.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -19,7 +20,7 @@ class StorySnippetsPage extends StatelessWidget {
     pool: cefrActivities,
     levelOf: (q) => q.level,
     idOf: (q) => q.passage,
-    sayAloud: (q) => '${q.passage} ${q.question}',
+    sayAloud: (q) => [q.passage, FloLines.answerThis, q.question],
     question:
         (_, q, round) => StoryQuestion(
           item: q,
@@ -107,13 +108,13 @@ class _StoryQuestionState extends State<StoryQuestion> {
       children: [
         QuestionCard(
           instruction: 'Read the story.',
-          say: q.passage,
+          say: [q.passage],
           child: FollowText(q.passage, size: 24),
         ),
         const SizedBox(height: 12),
         QuestionCard(
-          instruction: 'Now answer this:',
-          say: q.question,
+          instruction: FloLines.answerThis,
+          say: [FloLines.answerThis, q.question],
           color: AppColors.leafLight,
           child: Text(
             q.question,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/widgets/picture.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -19,7 +20,7 @@ class SpellingGamePage extends StatelessWidget {
     pool: spellingTasks,
     levelOf: (q) => q.level,
     idOf: (q) => q.answer,
-    sayAloud: (q) => q.fullSentence,
+    sayAloud: (q) => [FloLines.missingLetters, q.fullSentence],
     question: (_, q, round) => _FillQuestion(q, round),
   );
 }
@@ -44,8 +45,8 @@ class _FillQuestionState extends State<_FillQuestion> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction: 'Which letters are missing?',
-          say: q.fullSentence,
+          instruction: FloLines.missingLetters,
+          say: [FloLines.missingLetters, q.fullSentence],
           child: Row(
             children: [
               if (isEasyLevel(q.level) && Picture.exists(q.answer)) ...[

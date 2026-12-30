@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/local/progressmanager.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/utils/links.dart';
 import '../../../core/widgets/picture.dart';
+import '../../activity/activity_info.dart';
 
 /// Guidance and tools shown around the student list on the teacher's page.
 /// Everything here is plain UI: data comes in through constructors.
@@ -137,7 +139,8 @@ class GettingStartedCard extends StatelessWidget {
       'Find their level',
       AppColors.sky,
       'Ask them to tap “Find my level”. It takes about 8 minutes and works '
-          'best with a microphone.',
+          'best with a microphone. Until then, they can play one round of '
+          'each game.',
     ),
     (
       'Follow their progress',
@@ -391,7 +394,7 @@ class TeachingTools extends StatelessWidget {
 class EducatorHelp extends StatelessWidget {
   const EducatorHelp({super.key});
 
-  static const _topics = [
+  static final _topics = [
     (
       "A child's code doesn't work",
       'Codes have 6 characters and never use the digits 0 or 1. Check that '
@@ -410,14 +413,7 @@ class EducatorHelp extends StatelessWidget {
           'C1 advanced and C2 mastery. A child moves up when all five skills '
           'reach 80%, counting the last five rounds of each skill.',
     ),
-    (
-      'Which games build which skill?',
-      'Reading fluency: Read with Me, Tongue Twisters, Missing Marks. '
-          'Comprehension: Story Snippets, True or False, What Happens Next. '
-          'Vocabulary: Flashcard Explorer, Word of the Day, Same or '
-          'Opposite. Spelling: Fill in the Blanks, Match the Word, Jumbled '
-          'Spelling. Grammar: Word Jumble, Fix the Sentence, Verb Hero.',
-    ),
+    ('Which games build which skill?', _gamesBySkill()),
     (
       'Speaking games in the classroom',
       'Use Chrome, Edge or Safari with an internet connection, and tap '
@@ -425,6 +421,13 @@ class EducatorHelp extends StatelessWidget {
           'headsets, so that one voice is not picked up by the next device.',
     ),
   ];
+
+  static String _gamesBySkill() => [
+    for (final skill in SkillCategory.values)
+      '${skill.savedName}: '
+          '${[for (final a in Activities.all)
+            if (a.skill == skill) a.title].join(', ')}.',
+  ].join(' ');
 
   @override
   Widget build(BuildContext context) => Column(

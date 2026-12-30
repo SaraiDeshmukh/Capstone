@@ -12,10 +12,10 @@ import '../../../core/services/daily_goal_service.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/utils/links.dart';
-import '../../../core/widgets/cartoon_hand.dart';
 import '../../../core/widgets/picture.dart';
-import '../../../shared/widgets/streak_plant.dart';
+import '../../../core/widgets/waving_hand.dart';
 import '../../activity/activity_info.dart';
+import '../../activity/level_gate.dart';
 import '../../activity/pages/activitiespage.dart';
 import '../../assessment/pages/assessmentpage.dart';
 import '../widgets/class_card.dart';
@@ -95,36 +95,50 @@ class _HomeTabState extends State<HomeTab> {
     if (mounted) unawaited(_refresh());
   }
 
-  /// A game from the skill that needs it most, and there the one played least.
-  ActivityInfo _suggestion(UserProgressManager progress, LearnerStats stats) {
-    final skills = [...SkillCategory.values]..sort((a, b) {
-      final ready =
-          (progress.isCategoryLeveledUp(a) ? 1 : 0) -
-          (progress.isCategoryLeveledUp(b) ? 1 : 0);
-      return ready != 0
-          ? ready
-          : progress.getCategoryAttempts(a) - progress.getCategoryAttempts(b);
+  /// One easy game of every skill, for the first days. None of them needs a
+  /// microphone.
+  static const _firstGames = [
+    Activities.flashcards,
+    Activities.matchWord,
+    Activities.trueFalse,
+    Activities.wordJumble,
+    Activities.punctuation,
+  ];
+
+  /// What the big "Play" button opens: a game from the skill that needs it
+  /// most, and there the one played least. Once every game has had its first
+  /// round, it opens "Find my level".
+  void _playNext() {
+    final progress = UserProgressManager();
+    final stats = LearnerStats.instance;
+    int skill(ActivityInfo a) =>
+        (progress.isCategoryLeveledUp(a.skill) ? 1000 : 0) +
+        progress.getCategoryAttempts(a.skill);
+    int played(ActivityInfo a) => stats.games[a.savedName] ?? 0;
+    int place(ActivityInfo a) {
+      final first = _firstGames.indexOf(a);
+      return first < 0 ? 100 + Activities.all.indexOf(a) : first;
+    }
+
+    final games = [
+      for (final a in Activities.all)
+        if (a != Activities.wordOfTheDay && !asksForLevel(a)) a,
+    ]..sort((a, b) {
+      for (final rank in [skill, played, place]) {
+        final order = rank(a).compareTo(rank(b));
+        if (order != 0) return order;
+      }
+      return 0;
     });
-    final games =
-        Activities.all
-            .where(
-              (a) => a.skill == skills.first && a != Activities.wordOfTheDay,
-            )
-            .toList()
-          ..sort(
-            (a, b) => (stats.games[a.savedName] ?? 0).compareTo(
-              stats.games[b.savedName] ?? 0,
-            ),
-          );
-    return games.first;
+    games.isEmpty
+        ? _open(const UnifiedAssessmentStepper())
+        : _play(games.first);
   }
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<UserSession>();
     final stats = context.watch<LearnerStats>();
-    final progress = context.watch<UserProgressManager>();
-    final suggestion = _suggestion(progress, stats);
     return Stack(
       children: [
         SafeArea(
@@ -135,6 +149,8 @@ class _HomeTabState extends State<HomeTab> {
               _HelloCard(name: session.name, xp: stats.xp),
               const SizedBox(height: 16),
               _StreakCard(days: stats.streak, alive: stats.streakAlive),
+              const SizedBox(height: 16),
+              _PlayButton(onTap: _playNext),
               const SizedBox(height: 16),
               if (_goal case final goal?) ...[
                 _GoalCard(
@@ -148,13 +164,6 @@ class _HomeTabState extends State<HomeTab> {
               ],
               const SectionTitle('Jump right in'),
               _JumpCard(
-                picture: suggestion.picture,
-                color: suggestion.color,
-                title: suggestion.title,
-                note: 'Play this next!',
-                onTap: () => _play(suggestion),
-              ),
-              _JumpCard(
                 picture: 'act_wotd',
                 color: AppColors.sun,
                 title: 'Word of the Day',
@@ -165,14 +174,14 @@ class _HomeTabState extends State<HomeTab> {
                 onTap: () => _play(Activities.wordOfTheDay),
               ),
               _JumpCard(
-                picture: 'badge_rainbow',
+                picture: 'ui_rainbow',
                 color: AppColors.leaf,
                 title: 'All activities',
                 note: '${Activities.all.length} games to play',
                 onTap: () => widget.onOpenTab(1),
               ),
               _JumpCard(
-                picture: 'badge_target',
+                picture: 'ui_level',
                 color: AppColors.salmon,
                 title:
                     UserSession.assessmentDone
@@ -233,8 +242,8 @@ class _HelloCard extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
     child: Row(
       children: [
-        const ExcludeSemantics(child: CartoonHand(size: 96)),
-        const SizedBox(width: 12),
+        const ExcludeSemantics(child: WavingHand(size: 104)),
+        const SizedBox(width: 18),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,8 +292,8 @@ class _StreakCard extends StatelessWidget {
     return AppCard(
       child: Row(
         children: [
-          ExcludeSemantics(child: StreakPlant(streak: days, isAlive: true)),
-          const SizedBox(width: 14),
+          const Picture('ui_flame', size: 84),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,10 +304,10 @@ class _StreakCard extends StatelessWidget {
                 ),
                 Text(
                   days > 1
-                      ? 'Your plant is growing. Come back tomorrow!'
+                      ? 'Wow! Come back tomorrow to keep it going.'
                       : alive
-                      ? 'Come every day and watch your plant grow.'
-                      : "Welcome back! Let's grow a new plant.",
+                      ? 'Come back tomorrow to make it 2!'
+                      : "Welcome back! Let's start again.",
                   style: AppText.body(16, color: AppColors.inkSub),
                 ),
                 const SizedBox(height: 10),
@@ -316,7 +325,7 @@ class _StreakCard extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color:
                                     back < days
-                                        ? AppColors.leaf
+                                        ? AppColors.orange
                                         : AppColors.creamSoft,
                                 shape: BoxShape.circle,
                                 border: Border.all(
@@ -351,6 +360,40 @@ class _StreakCard extends StatelessWidget {
   }
 }
 
+/// The one button to tap when a child just wants to start.
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    label: 'Play',
+    onTap: onTap,
+    builder:
+        (_, pressed) => PopBox(
+          color: AppColors.primary,
+          depth: 6,
+          pressed: pressed,
+          width: double.infinity,
+          minHeight: 88,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.play_arrow_rounded,
+                size: 56,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 6),
+              Text('Play', style: AppText.head(38, color: Colors.white)),
+              const SizedBox(width: 18),
+            ],
+          ),
+        ),
+  );
+}
+
 class _GoalCard extends StatelessWidget {
   const _GoalCard({required this.goal, required this.onDifficulty});
   final DailyGoalState goal;
@@ -363,7 +406,7 @@ class _GoalCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Picture('badge_target', size: 44),
+            const Picture('ui_goal', size: 52),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

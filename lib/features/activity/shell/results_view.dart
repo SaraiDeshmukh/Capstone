@@ -20,6 +20,7 @@ class ResultsView extends StatelessWidget {
     required this.round,
     required this.outcome,
     required this.onAgain,
+    this.onFindLevel,
   });
   final ActivityInfo info;
   final Round round;
@@ -27,6 +28,9 @@ class ResultsView extends StatelessWidget {
   /// Null if every question was skipped, so nothing was saved.
   final RoundOutcome? outcome;
   final VoidCallback onAgain;
+
+  /// Takes the place of [onAgain] while the child's level is not known.
+  final VoidCallback? onFindLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -108,12 +112,27 @@ class ResultsView extends StatelessWidget {
   }
 
   List<Widget> _buttons(BuildContext context) => [
-    AppButton(
-      'Play again',
-      big: true,
-      icon: Icons.replay_rounded,
-      onTap: onAgain,
-    ),
+    if (onFindLevel case final findLevel?) ...[
+      const NoteBox(
+        'Want to play this again? Try the assessment first, and you will get '
+        'better questions.',
+        icon: Icons.flag_rounded,
+        color: AppColors.sunLight,
+      ),
+      const SizedBox(height: 12),
+      AppButton(
+        'Find my level',
+        big: true,
+        icon: Icons.play_arrow_rounded,
+        onTap: findLevel,
+      ),
+    ] else
+      AppButton(
+        'Play again',
+        big: true,
+        icon: Icons.replay_rounded,
+        onTap: onAgain,
+      ),
     const SizedBox(height: 10),
     AppButton.outline(
       'More games',

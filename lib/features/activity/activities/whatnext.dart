@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -14,14 +15,14 @@ class WhatHappensNextPage extends StatelessWidget {
     pool: whatHappensNextQuestions,
     levelOf: (q) => q.level,
     idOf: (q) => q.snippet,
-    sayAloud: (q) => '${q.snippet} What happens next?',
+    sayAloud: (q) => [q.snippet, FloLines.whatNext],
     question:
         (_, q, round) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             QuestionCard(
               instruction: 'Read the story. What happens next?',
-              say: q.snippet,
+              say: [q.snippet, FloLines.whatNext],
               child: Text(q.snippet, style: AppText.passage(22)),
             ),
             const SizedBox(height: 16),

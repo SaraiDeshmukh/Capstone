@@ -118,6 +118,16 @@ class UserSession with ChangeNotifier {
     _assessmentDone =
         user?['assessmentCompleted'] == true ||
         (prefs.getBool(_key('assessmentCompleted')) ?? false);
+    // Accounts from before 2027 never kept this online. A level above the
+    // first one means that the learner did it, or has long outgrown it.
+    if (!_assessmentDone &&
+        user != null &&
+        user['stats'] == null &&
+        _cefrLevel != kLevels.first) {
+      _assessmentDone = true;
+      await prefs.setBool(_key('assessmentCompleted'), true);
+      _saveOnline({'assessmentCompleted': true});
+    }
 
     await UserProgressManager().loadResultsFromPrefs();
     final stats = user?['stats'];

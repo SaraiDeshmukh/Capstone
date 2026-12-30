@@ -10,14 +10,16 @@ class ActivityInfo {
     required this.title,
     required this.skill,
     required this.picture,
+    required this.about,
+    required this.minutes,
     required this.intro,
     required this.maxXp,
     required this.questions,
     this.needsMic = false,
   });
 
-  /// The name in saved results and on grown-up pages. Never change it, or
-  /// children lose their history with this game.
+  /// The name in saved results. Never change it, or children lose their
+  /// history with this game.
   final String savedName;
 
   /// The name children see.
@@ -26,6 +28,12 @@ class ActivityInfo {
 
   /// A key in lib/data/pictures.dart.
   final String picture;
+
+  /// One short line for the list of activities.
+  final String about;
+
+  /// About how long a round takes.
+  final int minutes;
 
   /// What Flo says before the game: one or two short, cheerful sentences.
   final String intro;
@@ -74,6 +82,8 @@ class Activities {
     title: 'Read with Me',
     skill: SkillCategory.ReadingFluency,
     picture: 'act_read',
+    about: 'Listen to a sentence, then read it out loud.',
+    minutes: 5,
     intro: "I read it first. Then you read it back to me. Ready, superstar?",
     maxXp: 20,
     questions: 8,
@@ -81,18 +91,22 @@ class Activities {
   );
   static const punctuation = ActivityInfo(
     savedName: 'Punctuation & Expression',
-    title: 'Missing Marks',
+    title: 'Punctuation & Expression',
     skill: SkillCategory.ReadingFluency,
     picture: 'act_punct',
+    about: 'Put the dots and marks back in the sentence.',
+    minutes: 7,
     intro: 'Uh-oh! The dots and marks have run away. Can you put them back?',
     maxXp: 20,
     questions: 15,
   );
   static const tongueTwisters = ActivityInfo(
     savedName: 'Tongue Twister Challenge',
-    title: 'Tongue Twisters',
+    title: 'Tongue Twister Challenge',
     skill: SkillCategory.ReadingFluency,
     picture: 'act_twist',
+    about: 'Say silly sentences as fast as you can.',
+    minutes: 3,
     intro:
         "Say these silly sentences out loud. Don't get your tongue in a knot!",
     maxXp: 20,
@@ -104,6 +118,8 @@ class Activities {
     title: 'Story Snippets',
     skill: SkillCategory.Comprehension,
     picture: 'act_story',
+    about: 'Read a tiny story and answer a question.',
+    minutes: 6,
     intro: 'Read a tiny story with me. Then answer one little question!',
     maxXp: 25,
     questions: 10,
@@ -113,6 +129,8 @@ class Activities {
     title: 'True or False',
     skill: SkillCategory.Comprehension,
     picture: 'act_tf',
+    about: 'Read a story. Is it true or false?',
+    minutes: 5,
     intro:
         "Read the story like a detective. Then tell me: is it true, or is it false?",
     maxXp: 25,
@@ -123,6 +141,8 @@ class Activities {
     title: 'What Happens Next?',
     skill: SkillCategory.Comprehension,
     picture: 'act_next',
+    about: 'Guess what happens next in the story.',
+    minutes: 4,
     intro: 'Oh no, the story stops too soon! Can you guess what happens next?',
     maxXp: 25,
     questions: 12,
@@ -132,6 +152,8 @@ class Activities {
     title: 'Flashcard Explorer',
     skill: SkillCategory.Vocabulary,
     picture: 'act_flash',
+    about: 'Learn new words with pictures.',
+    minutes: 5,
     intro:
         'Meet ten new words! Tap each card to flip it, then beat my quick quiz.',
     maxXp: 25,
@@ -142,15 +164,19 @@ class Activities {
     title: 'Word of the Day',
     skill: SkillCategory.Vocabulary,
     picture: 'act_wotd',
+    about: 'One new word every day, with a little quiz.',
+    minutes: 3,
     intro: 'A shiny new word is waiting for you every day!',
     maxXp: 25,
     questions: 1,
   );
   static const synonyms = ActivityInfo(
     savedName: 'Synonym & Antonym Match',
-    title: 'Same or Opposite?',
+    title: 'Synonym / Antonym Match',
     skill: SkillCategory.Vocabulary,
     picture: 'act_syn',
+    about: 'Find words that mean the same, or the opposite.',
+    minutes: 5,
     intro: 'Some words are twins. Some words are opposites. Can you spot them?',
     maxXp: 25,
     questions: 15,
@@ -160,6 +186,8 @@ class Activities {
     title: 'Fill in the Blanks',
     skill: SkillCategory.Spelling,
     picture: 'act_fill',
+    about: 'Put the missing letters back in the word.',
+    minutes: 5,
     intro:
         'Some letters fell out of the words! Tap the right ones to pop them back in.',
     maxXp: 15,
@@ -170,6 +198,8 @@ class Activities {
     title: 'Match the Word',
     skill: SkillCategory.Spelling,
     picture: 'act_match',
+    about: 'Listen to a word and find it.',
+    minutes: 5,
     intro: 'Big ears on! I say a word, and you find it.',
     maxXp: 15,
     questions: 15,
@@ -179,6 +209,8 @@ class Activities {
     title: 'Jumbled Spelling',
     skill: SkillCategory.Spelling,
     picture: 'act_jspell',
+    about: 'Put the mixed-up letters in order.',
+    minutes: 4,
     intro:
         'Oops! I dropped the letters and they got all mixed up. Can you spell the word?',
     maxXp: 15,
@@ -189,6 +221,8 @@ class Activities {
     title: 'Word Jumble',
     skill: SkillCategory.Grammar,
     picture: 'act_jumble',
+    about: 'Put the mixed-up words in order.',
+    minutes: 6,
     intro: 'This sentence got all shaken up! Tap the words in the right order.',
     maxXp: 15,
     questions: 12,
@@ -198,6 +232,8 @@ class Activities {
     title: 'Fix the Sentence',
     skill: SkillCategory.Grammar,
     picture: 'act_fix',
+    about: 'Find the wrong word and fix it.',
+    minutes: 5,
     intro: 'One cheeky word is wrong in every sentence. Find it and fix it!',
     maxXp: 15,
     questions: 15,
@@ -207,6 +243,8 @@ class Activities {
     title: 'Verb Hero',
     skill: SkillCategory.Grammar,
     picture: 'act_verb',
+    about: 'Pick the doing word that fits.',
+    minutes: 5,
     intro:
         'Every sentence needs a hero: the doing word! Pick the right one to save the day.',
     maxXp: 15,
@@ -242,6 +280,8 @@ class Activities {
                   title: savedName,
                   skill: SkillCategory.Vocabulary,
                   picture: '',
+                  about: '',
+                  minutes: 0,
                   intro: '',
                   maxXp: 0,
                   questions: 0,

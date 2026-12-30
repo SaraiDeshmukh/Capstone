@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/speaker.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/widgets/picture.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -35,27 +36,31 @@ class _MatchQuestionState extends State<_MatchQuestion> {
     super.initState();
     // This game is about listening, so the word is always said once.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => Speaker.instance.say(widget.item.word),
+      (_) => Speaker.instance.sayAll([
+        // Flo explains the game once.
+        if (widget.round.index == 0) _task,
+        widget.item.word,
+      ]),
     );
   }
+
+  bool get _easy => isEasyLevel(widget.item.level);
+
+  String get _task => _easy ? FloLines.findWord : FloLines.findSpelling;
 
   @override
   Widget build(BuildContext context) {
     final q = widget.item;
-    final easy = isEasyLevel(q.level);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction:
-              easy
-                  ? 'Listen. Then find the word.'
-                  : 'Listen. Which one is spelled right?',
+          instruction: _task,
           speaker: false,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (easy && Picture.exists(q.word)) ...[
+              if (_easy && Picture.exists(q.word)) ...[
                 Picture(q.word, size: 116),
                 const SizedBox(width: 28),
               ],

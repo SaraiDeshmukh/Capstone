@@ -189,6 +189,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
                 const Divider(height: 20, color: AppColors.creamSoft),
                 ValueListenableBuilder<bool>(
+                  valueListenable: Speaker.instance.floTalks,
+                  builder:
+                      (_, on, __) => SwitchRow(
+                        icon: Icons.campaign_rounded,
+                        title: 'Flo tells me what to do',
+                        note: 'Flo talks when a game opens.',
+                        value: on,
+                        onChanged: Speaker.instance.setFloTalks,
+                      ),
+                ),
+                const Divider(height: 20, color: AppColors.creamSoft),
+                ValueListenableBuilder<bool>(
                   valueListenable: Speaker.instance.autoRead,
                   builder:
                       (_, on, __) => SwitchRow(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/speak_aloud.dart';
@@ -27,11 +28,10 @@ class _ReadWithMePageState extends State<ReadWithMePage> {
           round: round,
           pace: _pace,
           passAt: 0.95,
-          instruction: 'Listen first. Then read it out loud!',
+          instruction: FloLines.listenFirst,
           prompt: 'Your turn! Tap the mic, then read.',
           praise: (_) => 'I heard every word!',
           useWhisper: true,
-          coach: true,
         ),
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -8,10 +9,8 @@ import '../shell/question_parts.dart';
 class SynAntMatchPage extends StatelessWidget {
   const SynAntMatchPage({super.key});
 
-  static String _ask(SynAntQuestion q) =>
-      q.isOpposite
-          ? 'Which word is the opposite of “${q.word}”?'
-          : 'Which word means the same as “${q.word}”?';
+  static String _task(SynAntQuestion q) =>
+      q.isOpposite ? FloLines.opposite : FloLines.same;
 
   static String _sum(SynAntQuestion q) =>
       q.isOpposite
@@ -24,17 +23,16 @@ class SynAntMatchPage extends StatelessWidget {
     pool: synAntQuestions,
     levelOf: (q) => q.level,
     idOf: (q) => '${q.type} ${q.word}',
-    sayAloud: _ask,
+    sayAloud: (q) => [_task(q), q.word],
+    // It changes from question to question, so it is always read out.
+    taskEveryTime: true,
     question:
         (_, q, round) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             QuestionCard(
-              instruction:
-                  q.isOpposite
-                      ? 'Find the opposite of this word.'
-                      : 'Find a word that means the same.',
-              say: _ask(q),
+              instruction: _task(q),
+              say: [_task(q), q.word],
               // The colour and the sign make the two kinds easy to tell apart.
               color: q.isOpposite ? AppColors.lilacLight : AppColors.sunLight,
               child: Row(

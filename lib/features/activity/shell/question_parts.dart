@@ -19,8 +19,9 @@ class QuestionCard extends StatelessWidget {
   /// One short line, such as "Which word fits?".
   final String instruction;
 
-  /// What the speaker reads. Leave it out to read only [instruction].
-  final String? say;
+  /// The lines that the speaker reads, one after the other. Leave it out to
+  /// read only [instruction].
+  final List<String>? say;
   final Widget child;
   final Color color;
   final bool speaker;
@@ -45,7 +46,7 @@ class QuestionCard extends StatelessWidget {
             ),
             if (speaker) ...[
               const SizedBox(width: 10),
-              SpeakButton(say ?? instruction),
+              SpeakButton.all(say ?? [instruction]),
             ],
           ],
         ),

@@ -15,6 +15,7 @@ import '../../../core/utils/string_similarity.dart';
 import '../../../core/widgets/flo.dart';
 import '../../../core/widgets/picture.dart';
 import '../../../core/widgets/voice_panel.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../../activity/activities/storysnippets.dart';
 import '../../activity/shell/question_parts.dart';
@@ -54,9 +55,13 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
     _lookForSaved();
   }
 
+  /// True from the moment this page closes. The page below it may be talking by
+  /// the time this one is gone.
+  bool _closed = false;
+
   @override
   void dispose() {
-    Speaker.instance.stop();
+    if (!_closed) Speaker.instance.stop();
     super.dispose();
   }
 
@@ -169,7 +174,12 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
   Widget build(BuildContext context) => PopScope(
     canPop: _stage == _Stage.welcome || _stage == _Stage.result,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _leave();
+      if (!didPop) {
+        _leave();
+        return;
+      }
+      _closed = true;
+      Speaker.instance.stop();
     },
     child: Scaffold(
       backgroundColor: AppColors.pageBg,
@@ -203,70 +213,65 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
     ],
   );
 
-  Widget _welcome() {
-    const line =
-        "Try your best at these fun activities! It's okay if you "
-        "don't get them all right.";
-    return PageScroll(
-      children: [
-        AppCard(
-          color: AppColors.salmon,
-          child: FloSays(
-            child: Column(
-              children: [
-                Text(
-                  line,
-                  textAlign: TextAlign.center,
-                  style: AppText.body(22, w: FontWeight.w800, height: 1.35),
-                ),
-                const SizedBox(height: 10),
-                const SpeakButton(line),
-              ],
-            ),
+  Widget _welcome() => PageScroll(
+    children: [
+      AppCard(
+        color: AppColors.salmon,
+        child: FloSays(
+          child: Column(
+            children: [
+              Text(
+                FloLines.levelWelcome,
+                textAlign: TextAlign.center,
+                style: AppText.body(22, w: FontWeight.w800, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              const SpeakButton(FloLines.levelWelcome, auto: true),
+            ],
           ),
         ),
-        const SizedBox(height: 18),
-        for (final part in AssessmentPart.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                Picture(part.picture, size: 46),
-                const SizedBox(width: 14),
-                Expanded(child: Text(part.title, style: AppText.head(20))),
-              ],
-            ),
+      ),
+      const SizedBox(height: 18),
+      for (final part in AssessmentPart.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Picture(part.picture, size: 46),
+              const SizedBox(width: 14),
+              Expanded(child: Text(part.title, style: AppText.head(20))),
+            ],
           ),
-        const SizedBox(height: 12),
-        if (_canResume) ...[
-          AppButton(
-            'Carry on where I stopped',
-            big: true,
-            icon: Icons.play_arrow_rounded,
-            onTap: () => _begin(fresh: false),
-          ),
-          const SizedBox(height: 10),
-          AppButton.outline(
-            'Start again',
-            icon: Icons.replay_rounded,
-            onTap: () => _begin(fresh: true),
-          ),
-        ] else
-          AppButton(
-            "I'm ready!",
-            big: true,
-            icon: Icons.play_arrow_rounded,
-            onTap: () => _begin(fresh: true),
-          ),
-        const SizedBox(height: 14),
-        Text(
-          'It takes about 8 minutes. You can stop and come back.',
-          textAlign: TextAlign.center,
-          style: AppText.body(16, color: AppColors.inkSub),
         ),
-      ],
-    );
-  }
+      const SizedBox(height: 12),
+      if (_canResume) ...[
+        AppButton(
+          'Carry on where I stopped',
+          big: true,
+          icon: Icons.play_arrow_rounded,
+          onTap: () => _begin(fresh: false),
+        ),
+        const SizedBox(height: 10),
+        AppButton.outline(
+          'Start again',
+          icon: Icons.replay_rounded,
+          onTap: () => _begin(fresh: true),
+        ),
+      ] else
+        AppButton(
+          "I'm ready!",
+          big: true,
+          icon: Icons.play_arrow_rounded,
+          onTap: () => _begin(fresh: true),
+        ),
+      const SizedBox(height: 14),
+      Text(
+        'It takes about 8 minutes. You can stop and come back.',
+        textAlign: TextAlign.center,
+        style: AppText.body(16, color: AppColors.inkSub),
+      ),
+    ],
+  );
 
   Widget _partIntro() {
     final part = _score.current;
@@ -289,7 +294,7 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
           style: AppText.body(20, w: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        Center(child: SpeakButton(part.intro)),
+        Center(child: SpeakButton(part.intro, auto: true)),
         const SizedBox(height: 22),
         AppButton(
           'Go!',
@@ -539,8 +544,8 @@ class _SpellTaskState extends State<_SpellTask> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction: 'Which letters are missing?',
-          say: task.fullSentence,
+          instruction: FloLines.missingLetters,
+          say: [FloLines.missingLetters, task.fullSentence],
           child: Row(
             children: [
               if (isEasyLevel(task.level) && Picture.exists(task.answer)) ...[
@@ -576,11 +581,7 @@ class _OrderTask extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        'Tap the words in the right order.',
-        textAlign: TextAlign.center,
-        style: AppText.head(23),
-      ),
+      const WordOrderTask(),
       const SizedBox(height: 14),
       WordOrderBoard(
         words: task.correctOrder,

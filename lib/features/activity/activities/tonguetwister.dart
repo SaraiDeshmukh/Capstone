@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/speak_aloud.dart';
@@ -28,7 +29,7 @@ class _TongueTwisterChallengeState extends State<TongueTwisterChallenge> {
           pace: _pace,
           // Tangled tongues are part of the fun, so three words in four is fine.
           passAt: 0.75,
-          instruction: 'Listen. Then say it out loud!',
+          instruction: FloLines.listenThenSay,
           prompt: 'Tap the mic and say the twister.',
           praise:
               (seconds) =>

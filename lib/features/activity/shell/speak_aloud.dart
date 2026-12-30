@@ -51,6 +51,8 @@ class SpeakAloudQuestion extends StatefulWidget {
   /// Said after a good reading. Gets the seconds it took.
   final String Function(int seconds)? praise;
   final bool useWhisper;
+
+  /// Shows "Ask AI Coach". Off for now: the service is not connected yet.
   final bool coach;
 
   @override
@@ -79,7 +81,11 @@ class _SpeakAloudQuestionState extends State<SpeakAloudQuestion> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => Speaker.instance.say(widget.text),
+      (_) => Speaker.instance.sayAll([
+        // Flo explains the game once.
+        if (widget.round.index == 0) widget.instruction,
+        widget.text,
+      ]),
     );
   }
 
@@ -155,7 +161,7 @@ class _SpeakAloudQuestionState extends State<SpeakAloudQuestion> {
       children: [
         QuestionCard(
           instruction: widget.instruction,
-          say: widget.text,
+          say: [widget.text],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

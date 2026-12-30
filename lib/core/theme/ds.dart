@@ -754,14 +754,20 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     this.showBack = true,
     this.onBack,
     this.trailing,
+    this.below,
+    this.belowHeight = 0,
   });
   final String title;
   final bool showBack;
   final VoidCallback? onBack;
   final Widget? trailing;
 
+  /// A second row, [belowHeight] high.
+  final Widget? below;
+  final double belowHeight;
+
   @override
-  Size get preferredSize => const Size.fromHeight(70);
+  Size get preferredSize => Size.fromHeight(70 + belowHeight);
 
   @override
   Widget build(BuildContext context) => Material(
@@ -769,36 +775,43 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     shape: const Border(bottom: BorderSide(color: AppColors.ink, width: 2)),
     child: SafeArea(
       bottom: false,
-      child: SizedBox(
-        height: 68,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 52,
-                child:
-                    showBack
-                        ? RoundIconButton(
-                          Icons.arrow_back_rounded,
-                          label: 'Go back',
-                          onTap: onBack ?? () => Navigator.maybePop(context),
-                        )
-                        : null,
-              ),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(title, style: AppText.head(22)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 68,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 52,
+                    child:
+                        showBack
+                            ? RoundIconButton(
+                              Icons.arrow_back_rounded,
+                              label: 'Go back',
+                              onTap:
+                                  onBack ?? () => Navigator.maybePop(context),
+                            )
+                            : null,
                   ),
-                ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(title, style: AppText.head(22)),
+                      ),
+                    ),
+                  ),
+                  trailing ?? const SizedBox(width: 52),
+                ],
               ),
-              trailing ?? const SizedBox(width: 52),
-            ],
+            ),
           ),
-        ),
+          if (below != null) SizedBox(height: belowHeight, child: below),
+        ],
       ),
     ),
   );

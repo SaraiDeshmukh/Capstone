@@ -1,31 +1,12 @@
 import '../../core/theme/levels.dart';
+import '../../data/flo_lines.dart';
 
 /// The four kinds of task, with the points for each one.
 enum AssessmentPart {
-  read(
-    5,
-    'act_read',
-    'Read out loud',
-    'Read each sentence out loud. Flo loves listening to you!',
-  ),
-  story(
-    5,
-    'act_story',
-    'Tiny stories',
-    'Read a tiny story and answer one question.',
-  ),
-  spell(
-    2,
-    'act_fill',
-    'Missing letters',
-    'Some letters fell out. Pop them back in!',
-  ),
-  order(
-    4,
-    'act_jumble',
-    'Mixed-up words',
-    'Tap the words to build a sentence.',
-  );
+  read(5, 'act_read', 'Read out loud', FloLines.levelRead),
+  story(5, 'act_story', 'Tiny stories', FloLines.levelStory),
+  spell(2, 'act_fill', 'Missing letters', FloLines.levelSpell),
+  order(4, 'act_jumble', 'Mixed-up words', FloLines.levelOrder);
 
   const AssessmentPart(this.points, this.picture, this.title, this.intro);
   final int points;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -15,7 +16,7 @@ class FixTheSentencePage extends StatelessWidget {
     pool: fixSentenceQuestions,
     levelOf: (q) => q.level,
     idOf: (q) => q.sentence,
-    sayAloud: (q) => q.sentence,
+    sayAloud: (q) => [FloLines.wrongWord, q.sentence],
     question: (_, q, round) => _FixQuestion(q, round),
   );
 }
@@ -51,7 +52,17 @@ class _FixQuestionState extends State<_FixQuestion> {
         if (_shown) _found = true;
       }
     });
+    if (Speaker.instance.autoRead.value) Speaker.instance.say(_task);
   }
+
+  String get _task =>
+      !_found
+          ? _tried.isEmpty
+              ? FloLines.wrongWord
+              : FloLines.lookAgain
+          : _shown
+          ? 'It was “${widget.item.wrong}”. Which word should it be?'
+          : FloLines.foundIt;
 
   void _choose(String option) => widget.round.submit(
     ok: option == widget.item.right && !_shown,
@@ -67,20 +78,12 @@ class _FixQuestionState extends State<_FixQuestion> {
     final q = widget.item;
     final words = q.words;
     final done = widget.round.answered;
-    final instruction =
-        !_found
-            ? _tried.isEmpty
-                ? 'Tap the word that is wrong.'
-                : 'Not that one. Have one more look!'
-            : _shown
-            ? 'It was “${q.wrong}”. Which word should it be?'
-            : 'You found it! Which word should it be?';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction: instruction,
-          say: done ? q.fixedSentence : q.sentence,
+          instruction: _task,
+          say: [if (!done) _task, done ? q.fixedSentence : q.sentence],
           child: Wrap(
             spacing: 8,
             runSpacing: 6,

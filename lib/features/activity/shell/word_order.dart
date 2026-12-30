@@ -2,9 +2,32 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import 'question_parts.dart';
 import 'spelling_board.dart';
+
+/// What to do, with a speaker for those who can't read it yet.
+class WordOrderTask extends StatelessWidget {
+  const WordOrderTask({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Flexible(
+        child: Text(
+          FloLines.mixedWords,
+          style: AppText.head(23),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const SizedBox(width: 12),
+      const SpeakButton(FloLines.mixedWords),
+    ],
+  );
+}
 
 /// Mixed-up words to tap into a sentence. Tapping a word in the sentence puts
 /// it back. Also used by "Find my level".

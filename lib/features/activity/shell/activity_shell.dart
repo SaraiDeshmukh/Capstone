@@ -13,7 +13,9 @@ import '../../../core/widgets/flo.dart';
 import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/widgets/picture.dart';
 import '../../../core/widgets/reading_ruler.dart';
+import '../../../data/flo_lines.dart';
 import '../activity_info.dart';
+import '../level_gate.dart';
 import 'results_view.dart';
 import 'round.dart';
 
@@ -32,6 +34,7 @@ class ActivityShell<T> extends StatefulWidget {
     required this.idOf,
     required this.question,
     this.sayAloud,
+    this.taskEveryTime = false,
     this.wpm,
     this.beforeQuestions,
   });
@@ -48,8 +51,12 @@ class ActivityShell<T> extends StatefulWidget {
   /// Draws a question. It calls [Round.submit] when the child has answered.
   final Widget Function(BuildContext context, T item, Round round) question;
 
-  /// What to read out when "Read questions to me" is on.
-  final String Function(T)? sayAloud;
+  /// What to read out when "Read the questions to me" is on, one line after
+  /// the other. The task comes first, and is only read when it is a new one.
+  final List<String> Function(T)? sayAloud;
+
+  /// Reads the task with every question.
+  final bool taskEveryTime;
 
   /// Words read per minute, for the reading-aloud games.
   final int Function()? wpm;
@@ -74,6 +81,9 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
   Round _round = Round(1);
   RoundOutcome? _outcome;
   bool _busy = false;
+
+  /// The task that Flo read out last in this round.
+  String? _lastTask;
 
   final _scroll = ScrollController();
 
@@ -112,6 +122,7 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
       _round = Round(items.length)..addListener(_onRound);
       _outcome = null;
       _seconds = 0;
+      _lastTask = null;
       _stage = widget.beforeQuestions == null ? _Stage.playing : _Stage.warmUp;
     });
     _questionClock
@@ -134,7 +145,10 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
   void _readQuestion() {
     final say = widget.sayAloud;
     if (say == null || !Speaker.instance.autoRead.value) return;
-    Speaker.instance.say(say(_items[_round.index]));
+    final lines = say(_items[_round.index]);
+    final known = lines.first == _lastTask && !widget.taskEveryTime;
+    _lastTask = lines.first;
+    Speaker.instance.sayAll(known ? lines.sublist(1) : lines);
   }
 
   Future<void> _next() async {
@@ -171,6 +185,13 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
   void _skip() {
     _round.skip();
     _next();
+  }
+
+  /// Opens "Find my level", then comes back to the first page of the game.
+  Future<void> _findLevel() async {
+    unawaited(Speaker.instance.stop());
+    await Navigator.pushNamed(context, '/assessment');
+    if (mounted) setState(() => _stage = _Stage.intro);
   }
 
   Future<void> _leave() async {
@@ -214,7 +235,10 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
                 ? _RoundBar(info: info, round: _round, onLeave: _leave)
                 : PageHeader(info.title, onBack: _leave),
         body: switch (_stage) {
-          _Stage.intro => _IntroView(info: info, onStart: _start),
+          _Stage.intro =>
+            asksForLevel(info)
+                ? _LevelFirstView(info: info, onFindLevel: _findLevel)
+                : _IntroView(info: info, onStart: _start),
           _Stage.warmUp => widget.beforeQuestions!(context, _items, () {
             _stopClock();
             setState(() => _stage = _Stage.playing);
@@ -226,6 +250,7 @@ class _ActivityShellState<T> extends State<ActivityShell<T>> {
             round: _round,
             outcome: _outcome,
             onAgain: _start,
+            onFindLevel: asksForLevel(info) ? _findLevel : null,
           ),
         },
       ),
@@ -303,7 +328,7 @@ class _IntroView extends StatelessWidget {
                     style: AppText.body(21, w: FontWeight.w800, height: 1.35),
                   ),
                   const SizedBox(height: 10),
-                  SpeakButton(info.intro),
+                  SpeakButton(info.intro, auto: true),
                 ],
               ),
             ),
@@ -349,6 +374,56 @@ class _IntroView extends StatelessWidget {
               value: on,
               onChanged: Speaker.instance.setAutoRead,
             ),
+      ),
+    ],
+  );
+}
+
+/// Shown instead of the introduction after one round, as long as the child's
+/// level is not known.
+class _LevelFirstView extends StatelessWidget {
+  const _LevelFirstView({required this.info, required this.onFindLevel});
+  final ActivityInfo info;
+  final VoidCallback onFindLevel;
+
+  @override
+  Widget build(BuildContext context) => PageScroll(
+    children: [
+      AppCard(
+        color: info.color,
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+        child: Column(
+          children: [
+            const Picture('ui_level', size: 104),
+            const SizedBox(height: 10),
+            FloSays(
+              child: Column(
+                children: [
+                  Text(
+                    FloLines.levelFirst,
+                    textAlign: TextAlign.center,
+                    style: AppText.body(21, w: FontWeight.w800, height: 1.35),
+                  ),
+                  const SizedBox(height: 10),
+                  const SpeakButton(FloLines.levelFirst, auto: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      AppButton(
+        'Find my level',
+        big: true,
+        icon: Icons.play_arrow_rounded,
+        onTap: onFindLevel,
+      ),
+      const SizedBox(height: 10),
+      AppButton.outline(
+        'More games',
+        icon: Icons.apps_rounded,
+        onTap: () => Navigator.of(context).pop(),
       ),
     ],
   );

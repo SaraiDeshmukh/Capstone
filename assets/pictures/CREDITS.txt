@@ -1,5 +1,9 @@
-The pictures in this folder are from OpenMoji, the open-source emoji and icon project.
+The pictures in this folder are drawn in crayon by a small program (see tool/pictures).
+
+ReadFlow's own drawings: every file that starts with act_, ui_ or hand_.
+
+All the others are redrawn in crayon from OpenMoji, the open-source emoji and icon project.
 Website: https://openmoji.org
 Licence: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
 https://creativecommons.org/licenses/by-sa/4.0/
-They were turned into small PNG files. The drawings themselves were not changed.
+The redrawn pictures have the same licence.

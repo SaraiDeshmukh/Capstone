@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/word_order.dart';
@@ -14,15 +15,12 @@ class WordJumbleExpandedPage extends StatelessWidget {
     pool: jumbleTasks,
     levelOf: (q) => q.level,
     idOf: (q) => q.text,
+    sayAloud: (_) => const [FloLines.mixedWords],
     question:
         (_, q, round) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Tap the words in the right order.',
-              style: AppText.head(23),
-              textAlign: TextAlign.center,
-            ),
+            const WordOrderTask(),
             const SizedBox(height: 4),
             Text(
               'Look for the capital letter first!',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -14,10 +15,13 @@ class PunctuationExpressionPage extends StatelessWidget {
     pool: punctuationItems,
     levelOf: (q) => q.level,
     idOf: (q) => q.sentenceWithBlanks,
-    sayAloud: (q) => q.fullSentence,
+    sayAloud: (q) => [_task(q), q.fullSentence],
     question: (_, q, round) => _PunctuationQuestion(q, round),
   );
 }
+
+String _task(PunctuationItem q) =>
+    q.correctPunctuation.length == 1 ? FloLines.oneMark : FloLines.moreMarks;
 
 const _markNames = {
   '.': 'full stop',
@@ -99,11 +103,8 @@ class _PunctuationQuestionState extends State<_PunctuationQuestion> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction:
-              _filled.length == 1
-                  ? 'Which mark goes in the box?'
-                  : 'Tap the marks that go in the boxes.',
-          say: q.fullSentence,
+          instruction: _task(q),
+          say: [_task(q), q.fullSentence],
           child: _sentence(done),
         ),
         const SizedBox(height: 20),

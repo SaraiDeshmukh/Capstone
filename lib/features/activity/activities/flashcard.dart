@@ -6,6 +6,7 @@ import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/widgets/picture.dart';
+import '../../../data/flo_lines.dart';
 import '../../../data/model/cefr_data.dart';
 import '../shell/activity_shell.dart';
 import '../shell/question_parts.dart';
@@ -21,11 +22,8 @@ class FlashcardExplorer extends StatelessWidget {
     levelOf: (q) => q.level,
     idOf: (q) => q.word,
     beforeQuestions: (_, items, start) => _CardDeck(items, onQuiz: start),
-    sayAloud:
-        (q) =>
-            _QuizQuestion.usesPicture(q)
-                ? 'What is this?'
-                : 'Which word means: ${q.definition}?',
+    sayAloud: _QuizQuestion.lines,
+    taskEveryTime: true,
     question: (_, q, round) => _QuizQuestion(q, round),
   );
 }
@@ -229,6 +227,11 @@ class _QuizQuestion extends StatefulWidget {
   static bool usesPicture(Flashcard card) =>
       isEasyLevel(card.level) && Picture.exists(card.word);
 
+  static List<String> lines(Flashcard card) =>
+      usesPicture(card)
+          ? const [FloLines.whatIsIt]
+          : [FloLines.whichWord, card.definition];
+
   @override
   State<_QuizQuestion> createState() => _QuizQuestionState();
 }
@@ -252,11 +255,8 @@ class _QuizQuestionState extends State<_QuizQuestion> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         QuestionCard(
-          instruction: picture ? 'What is this?' : 'Which word means this?',
-          say:
-              picture
-                  ? 'What is this?'
-                  : 'Which word means: ${card.definition}?',
+          instruction: _QuizQuestion.lines(card).first,
+          say: _QuizQuestion.lines(card),
           color: picture ? AppColors.surface : AppColors.sunLight,
           child:
               picture
