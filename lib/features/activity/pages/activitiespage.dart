@@ -185,7 +185,7 @@ class _SkillPill extends StatelessWidget {
           radius: AppRadius.full,
           depth: 4,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-          child: Text(skill.childName, style: AppText.head(20)),
+          child: Text(skill.heading, style: AppText.head(20)),
         ),
       ),
     ),

@@ -217,7 +217,7 @@ class _NextLevelNote extends StatelessWidget {
               children: [
                 for (final skill in SkillCategory.values)
                   AppTag(
-                    skill.childName,
+                    skill.savedName,
                     icon:
                         progress.isCategoryLeveledUp(skill)
                             ? Icons.check_circle_rounded

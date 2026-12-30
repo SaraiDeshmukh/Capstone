@@ -190,7 +190,7 @@ class ChildReport extends StatelessWidget {
               for (final (i, skill) in SkillCategory.values.indexed) ...[
                 if (i > 0) const SizedBox(height: 16),
                 SkillBar(
-                  label: skill.childName,
+                  label: skill.savedName,
                   color: skillColor(skill),
                   percent: progress.getCategoryAccuracy(skill).round(),
                   played: progress.getCategoryAttempts(skill) > 0,
@@ -455,7 +455,7 @@ class _NextGame extends StatelessWidget {
               children: [
                 Text(game.title, style: AppText.head(20)),
                 Text(
-                  'Good for: ${skill.childName.toLowerCase()}',
+                  'Good for: ${skill.savedName.toLowerCase()}',
                   style: AppText.body(16),
                 ),
               ],

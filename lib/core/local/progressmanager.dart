@@ -8,19 +8,20 @@ import 'user_session.dart';
 
 // The order matters: saved results refer to these by their position.
 enum SkillCategory {
-  ReadingFluency('Reading Fluency', 'Reading aloud'),
-  Spelling('Spelling', 'Spelling'),
-  Grammar('Grammar', 'Building sentences'),
-  Comprehension('Comprehension', 'Understanding'),
-  Vocabulary('Vocabulary', 'New words');
+  ReadingFluency('Reading Fluency'),
+  Spelling('Spelling'),
+  Grammar('Grammar'),
+  Comprehension('Comprehension'),
+  Vocabulary('Vocabulary');
 
-  const SkillCategory(this.savedName, this.childName);
+  const SkillCategory(this.savedName);
 
-  /// The name in the database and on grown-up pages.
+  /// The name in the database and on screen.
   final String savedName;
 
-  /// The name children see.
-  final String childName;
+  /// The heading above its games on the Activities page.
+  String get heading =>
+      this == Grammar ? 'Grammar & Sentence Order' : savedName;
 }
 
 /// One finished round of a game.
