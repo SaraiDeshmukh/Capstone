@@ -7,6 +7,7 @@ import 'core/local/dyslexia_settings.dart';
 import 'core/local/learner_stats.dart';
 import 'core/local/progressmanager.dart';
 import 'core/local/user_session.dart';
+import 'core/services/speaker.dart';
 import 'core/theme/ds.dart';
 import 'features/activity/activities/wordoftheday.dart';
 import 'features/activity/pages/activitiespage.dart';
@@ -25,6 +26,8 @@ Future<void> main() async {
   final letters = DyslexiaSettings();
   await letters.init();
   await AppText.load();
+  // Flo has to be there for the first tap (see voice_engine_web.dart).
+  Speaker.instance;
   runApp(
     MultiProvider(
       providers: [

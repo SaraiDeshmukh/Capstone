@@ -19,10 +19,10 @@ class BrowserVoice implements VoiceEngine {
     _audio
       ..onended = ((JSAny? _) => _finish(_playing, true)).toJS
       ..onerror = ((JSAny? _) => _finish(_playing, false)).toJS;
+    if (_isApple) _askWithFirstTap();
   }
 
-  /// One player for every recording. Phones that let it play once after a tap
-  /// let the same player play again.
+  /// One player for every recording: see [_askWithFirstTap].
   final _audio = web.HTMLAudioElement();
   Completer<bool>? _playing;
 
@@ -37,6 +37,37 @@ class BrowserVoice implements VoiceEngine {
 
   static void _finish(Completer<bool>? job, bool ok) {
     if (job != null && !job.isCompleted) job.complete(ok);
+  }
+
+  static bool get _isApple {
+    final browser = web.window.navigator;
+    return RegExp('iPhone|iPad|iPod').hasMatch(browser.userAgent) ||
+        // Newer iPads say that they are a Mac.
+        (browser.userAgent.contains('Macintosh') && browser.maxTouchPoints > 1);
+  }
+
+  /// iPhones and iPads only allow sound right after a tap, except from a player
+  /// that was used during a tap before. So the first tap anywhere plays a
+  /// moment of silence, and from then on Flo can start talking by herself.
+  void _askWithFirstTap() {
+    const events = ['touchend', 'click'];
+    late final JSFunction onTap;
+    onTap =
+        ((JSAny? _) {
+          for (final event in events) {
+            web.window.removeEventListener(event, onTap, true.toJS);
+          }
+          if (_playing != null || _reading != null) return;
+          _audio
+            ..src = _silence
+            ..play().toDart.ignore();
+          if (_canRead) {
+            web.window.speechSynthesis.speak(web.SpeechSynthesisUtterance(''));
+          }
+        }).toJS;
+    for (final event in events) {
+      web.window.addEventListener(event, onTap, true.toJS);
+    }
   }
 
   @override
@@ -135,3 +166,8 @@ class BrowserVoice implements VoiceEngine {
     }
   }
 }
+
+/// A fiftieth of a second without sound.
+final _silence =
+    'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACA'
+    '${'gICA' * 53}';
