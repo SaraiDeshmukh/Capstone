@@ -17,6 +17,7 @@ the folder that VOICE_MODELS names:
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 from fractions import Fraction
@@ -32,7 +33,7 @@ WHISPER = f'{MODELS}/sherpa-onnx-whisper-base.en/'
 
 # Speaker 31 is a Hindi-speaking woman. YOUNG makes her sound that much smaller.
 SPEAKER = 31
-YOUNG = 1.18
+YOUNG = 1.32
 
 # ── The lines ────────────────────────────────────────────────────────────────
 
@@ -207,21 +208,31 @@ def save(sound, path):
          '1', '-b:a', '48k', path], check=True)
 
 
+def played(path):
+    """The sound of a saved recording, which is what children hear."""
+    raw = subprocess.run(
+        ['ffmpeg', '-loglevel', 'error', '-i', path, '-f', 'f32le', '-ac', '1',
+         '-ar', '24000', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32)
+
+
 def record(line, path):
+    """Tries takes that differ a little, too little to sound like another
+    voice, until every word is understood."""
     best = None
-    for style in (1, 2, 0):
-        for slow in (1.06, 1.14, .99):
-            sound = speak(sounds(line, style), slow)
-            heard = understood(sound)
-            wrong = mistakes(line, heard)
-            if best is None or wrong < best[0]:
-                best = wrong, sound, heard
-            if wrong == 0:
-                break
-        if best[0] == 0:
-            break
-    save(best[1], path)
-    return best[0], best[2]
+    for young in (YOUNG, YOUNG - .02, YOUNG + .02, YOUNG - .06):
+        for slow in (1.06, 1.14, .99, 1.22, 1.3):
+            for style in (1, 2, 0):
+                sound = speak(sounds(line, style), slow, young=young)
+                save(sound, '/tmp/flo.mp3')
+                heard = understood(played('/tmp/flo.mp3'))
+                wrong = mistakes(line, heard)
+                if best is None or wrong < best[0]:
+                    shutil.copy('/tmp/flo.mp3', path)
+                    best = wrong, heard
+                if wrong == 0:
+                    return best
+    return best
 
 
 if __name__ == '__main__':
