@@ -213,37 +213,8 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
     ],
   );
 
-  Widget _welcome() => PageScroll(
-    children: [
-      AppCard(
-        color: AppColors.salmon,
-        child: FloSays(
-          child: Column(
-            children: [
-              Text(
-                FloLines.levelWelcome,
-                textAlign: TextAlign.center,
-                style: AppText.body(22, w: FontWeight.w800, height: 1.35),
-              ),
-              const SizedBox(height: 10),
-              const SpeakButton(FloLines.levelWelcome, auto: true),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 18),
-      for (final part in AssessmentPart.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            children: [
-              Picture(part.picture, size: 46),
-              const SizedBox(width: 14),
-              Expanded(child: Text(part.title, style: AppText.head(20))),
-            ],
-          ),
-        ),
-      const SizedBox(height: 12),
+  Widget _welcome() => FitPage(
+    buttons: [
       if (_canResume) ...[
         AppButton(
           'Carry on where I stopped',
@@ -264,6 +235,36 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
           icon: Icons.play_arrow_rounded,
           onTap: () => _begin(fresh: true),
         ),
+    ],
+    children: [
+      AppCard(
+        color: AppColors.salmon,
+        child: FloSays(
+          child: Column(
+            children: [
+              Text(
+                FloLines.levelWelcome,
+                textAlign: TextAlign.center,
+                style: AppText.body(22, w: FontWeight.w800, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              const SpeakButton(FloLines.levelWelcome, auto: true),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      for (final part in AssessmentPart.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Picture(part.picture, size: 46),
+              const SizedBox(width: 14),
+              Expanded(child: Text(part.title, style: AppText.head(20))),
+            ],
+          ),
+        ),
       const SizedBox(height: 14),
       Text(
         'It takes about 8 minutes. You can stop and come back.',
@@ -275,15 +276,29 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
 
   Widget _partIntro() {
     final part = _score.current;
-    return PageScroll(
-      topSpace: 8,
+    return FitPage(
+      buttons: [
+        AppButton(
+          'Go!',
+          big: true,
+          icon: Icons.play_arrow_rounded,
+          onTap: () => setState(() => _stage = _Stage.task),
+        ),
+        if (part == AssessmentPart.read)
+          Center(
+            child: AppTextButton(
+              "I don't have a microphone",
+              onTap: () => _move(_score.skipPart),
+            ),
+          ),
+      ],
       children: [
         Text(
           'Part ${_score.part + 1} of ${AssessmentPart.values.length}',
           textAlign: TextAlign.center,
           style: AppText.body(18, w: FontWeight.w800),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Center(child: Picture(part.picture, size: 120)),
         const SizedBox(height: 14),
         Text(part.title, textAlign: TextAlign.center, style: AppText.head(32)),
@@ -295,22 +310,6 @@ class _UnifiedAssessmentStepperState extends State<UnifiedAssessmentStepper> {
         ),
         const SizedBox(height: 14),
         Center(child: SpeakButton(part.intro, auto: true)),
-        const SizedBox(height: 22),
-        AppButton(
-          'Go!',
-          big: true,
-          icon: Icons.play_arrow_rounded,
-          onTap: () => setState(() => _stage = _Stage.task),
-        ),
-        if (part == AssessmentPart.read) ...[
-          const SizedBox(height: 6),
-          Center(
-            child: AppTextButton(
-              "I don't have a microphone",
-              onTap: () => _move(_score.skipPart),
-            ),
-          ),
-        ],
       ],
     );
   }

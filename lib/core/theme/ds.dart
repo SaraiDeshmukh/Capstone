@@ -291,6 +291,64 @@ class PageScroll extends StatelessWidget {
   );
 }
 
+/// A page that fits the screen without scrolling, with its buttons always in
+/// view at the bottom. Content that is too tall is drawn a little smaller.
+class FitPage extends StatelessWidget {
+  const FitPage({
+    super.key,
+    required this.children,
+    required this.buttons,
+    this.max = 720,
+  });
+  final List<Widget> children;
+  final List<Widget> buttons;
+  final double max;
+
+  Widget _column(List<Widget> children) => PageWidth(
+    max: max,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => DotGridBackground(
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, box) {
+                  final width = box.maxWidth < max ? box.maxWidth : max;
+                  final page = SizedBox(width: width, child: _column(children));
+                  // A phone on its side is too short to shrink into.
+                  return Center(
+                    child:
+                        box.maxHeight < 260
+                            ? SingleChildScrollView(child: page)
+                            : FittedBox(fit: BoxFit.scaleDown, child: page),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            _column(buttons),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// True on a phone, held either way.
+bool isPhone(BuildContext context) =>
+    MediaQuery.sizeOf(context).shortestSide < 600;
+
 /// Narrows long lines while the dyslexia-friendly setting is on. The text
 /// starts at the top of the page, not in the middle of it.
 class DyslexiaReadingWidth extends StatelessWidget {
@@ -756,7 +814,9 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     this.trailing,
     this.below,
     this.belowHeight = 0,
+    this.height = 68,
   });
+  final double height;
   final String title;
   final bool showBack;
   final VoidCallback? onBack;
@@ -767,7 +827,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   final double belowHeight;
 
   @override
-  Size get preferredSize => Size.fromHeight(70 + belowHeight);
+  Size get preferredSize => Size.fromHeight(height + 2 + belowHeight);
 
   @override
   Widget build(BuildContext context) => Material(
@@ -779,7 +839,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: 68,
+            height: height,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
@@ -799,9 +859,13 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(title, style: AppText.head(22)),
+                      // Long names stay clear of the back button.
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(title, style: AppText.head(22)),
+                        ),
                       ),
                     ),
                   ),
@@ -1054,7 +1118,11 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.textAlign = TextAlign.start,
     this.capitalization = TextCapitalization.none,
+    this.compact = false,
   });
+
+  /// Less space, for a page that has to fit on a phone.
+  final bool compact;
   final TextEditingController controller;
   final String label;
   final String? hint;
@@ -1084,7 +1152,7 @@ class AppTextField extends StatelessWidget {
         ExcludeSemantics(
           child: Text(label, style: AppText.body(16, w: FontWeight.w800)),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: compact ? 3 : 6),
         Semantics(
           label: label,
           child: TextField(
@@ -1112,9 +1180,10 @@ class AppTextField extends StatelessWidget {
                       ? Icon(icon, color: AppColors.inkSub, size: 22)
                       : null,
               suffixIcon: suffixIcon,
-              contentPadding: const EdgeInsets.symmetric(
+              isDense: compact,
+              contentPadding: EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 15,
+                vertical: compact ? 11 : 15,
               ),
               enabledBorder: border(
                 error == null ? AppColors.ink : AppColors.error,

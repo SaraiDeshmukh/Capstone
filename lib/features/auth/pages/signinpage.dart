@@ -70,6 +70,7 @@ class _SignInPageState extends State<SignInPage> {
   @override
   Widget build(BuildContext context) {
     final busy = context.watch<FirebaseAuthProvider>().loading;
+    final phone = isPhone(context);
     return AuthPage(
       title: 'Welcome back!',
       children: [
@@ -79,26 +80,34 @@ class _SignInPageState extends State<SignInPage> {
         ],
         AutofillGroup(
           child: AppCard(
+            padding: EdgeInsets.all(phone ? 12 : 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppTextField(
                   controller: _account,
+                  compact: phone,
                   label: 'Phone number or email',
                   icon: Icons.person_outline_rounded,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.username],
                   error: _accountError,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: phone ? 8 : 16),
                 PasswordField(
+                  compact: phone,
                   controller: _password,
                   error: _passwordError,
                   onSubmitted: (_) => _signIn(),
                 ),
-                const SizedBox(height: 18),
-                AppButton('Sign in', big: true, loading: busy, onTap: _signIn),
-                const SizedBox(height: 4),
+                SizedBox(height: phone ? 12 : 18),
+                AppButton(
+                  'Sign in',
+                  big: !phone,
+                  loading: busy,
+                  onTap: _signIn,
+                ),
+                SizedBox(height: phone ? 0 : 4),
                 Center(
                   child: AppTextButton(
                     'Forgot your password?',
@@ -111,7 +120,7 @@ class _SignInPageState extends State<SignInPage> {
         ),
         const OrLine(),
         GoogleButton('Continue with Google', onTap: busy ? null : _google),
-        const SizedBox(height: 16),
+        SizedBox(height: phone ? 4 : 16),
         Center(
           child: AppTextButton(
             'New here? Make an account',

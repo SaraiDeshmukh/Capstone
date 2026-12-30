@@ -36,9 +36,14 @@ class FirebaseAuthProvider with ChangeNotifier {
   /// With a grown-up's email, the account uses that email, so a forgotten
   /// password can be reset. The phone number then works on the devices that
   /// have seen both (see [_emailsFor]); elsewhere they sign in with the email.
-  static const _phoneDomain = '@readflow.com';
+  static const _phoneDomain = '@phone.readflow.sarai.quest';
+
+  /// Accounts made before December 2026 are under this one. Signing in still
+  /// tries it, so they carry on as before.
+  static const _oldPhoneDomain = '@readflow.com';
   static bool isPhoneAccount(String? email) =>
-      email != null && email.endsWith(_phoneDomain);
+      email != null &&
+      (email.endsWith(_phoneDomain) || email.endsWith(_oldPhoneDomain));
 
   /// The Firebase address for what someone typed: their email, or the made-up
   /// one for their phone number. Null if it is neither.
@@ -156,7 +161,10 @@ class FirebaseAuthProvider with ChangeNotifier {
     try {
       // A phone number may stand for an account that uses an email.
       final tries = [
-        if (byPhone) ...await _emailsFor(phoneOf(account)),
+        if (byPhone) ...[
+          ...await _emailsFor(phoneOf(account)),
+          '${phoneOf(account)}$_oldPhoneDomain',
+        ],
         account,
       ];
       for (final (i, address) in tries.indexed) {
@@ -220,6 +228,11 @@ class FirebaseAuthProvider with ChangeNotifier {
     }
     final withBoth = phone != null && !isPhoneAccount(account);
     try {
+      // An older account with this number and password is theirs already.
+      if (phone != null && !withBoth && await _hasOld(phone, password)) {
+        return 'There is already an account with this phone number. Sign in '
+            'instead.';
+      }
       final result = await _auth.createUserWithEmailAndPassword(
         email: account,
         password: password.trim(),
@@ -248,6 +261,20 @@ class FirebaseAuthProvider with ChangeNotifier {
       return _explain(e);
     }
   });
+
+  Future<bool> _hasOld(String phone, String password) async {
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: '$phone$_oldPhoneDomain',
+        password: password.trim(),
+      );
+      await _auth.signOut();
+      return true;
+    } on FirebaseException catch (e) {
+      if (_wrongDetails(e.code)) return false;
+      rethrow;
+    }
+  }
 
   // ── Google ─────────────────────────────────────────────────────────────────
 

@@ -310,73 +310,78 @@ class _IntroView extends StatelessWidget {
   final VoidCallback onStart;
 
   @override
-  Widget build(BuildContext context) => PageScroll(
-    children: [
-      AppCard(
-        color: info.color,
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-        child: Column(
-          children: [
-            Picture(info.picture, size: 88),
-            const SizedBox(height: 10),
-            FloSays(
-              child: Column(
-                children: [
-                  Text(
-                    info.intro,
-                    textAlign: TextAlign.center,
-                    style: AppText.body(21, w: FontWeight.w800, height: 1.35),
-                  ),
-                  const SizedBox(height: 10),
-                  SpeakButton(info.intro, auto: true),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 14),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 10,
-        runSpacing: 8,
-        children: [
-          AppTag(
-            levelName(UserSession.cefrLevel),
-            color: levelColor(UserSession.cefrLevel),
-          ),
-          AppTag('${info.questions} questions'),
-          AppTag('Up to ${info.maxXp} XP', color: AppColors.sunLight),
-        ],
-      ),
-      if (info.needsMic) ...[
-        const SizedBox(height: 14),
-        const NoteBox(
-          'You need a microphone. If your browser asks, tap “Allow”.',
-          icon: Icons.mic_rounded,
-          color: AppColors.surface,
+  Widget build(BuildContext context) {
+    final short = MediaQuery.sizeOf(context).height < 740;
+    return FitPage(
+      buttons: [
+        AppButton(
+          "Let's go!",
+          big: true,
+          icon: Icons.play_arrow_rounded,
+          onTap: onStart,
         ),
       ],
-      const SizedBox(height: 18),
-      AppButton(
-        "Let's go!",
-        big: true,
-        icon: Icons.play_arrow_rounded,
-        onTap: onStart,
-      ),
-      const SizedBox(height: 10),
-      ValueListenableBuilder<bool>(
-        valueListenable: Speaker.instance.autoRead,
-        builder:
-            (_, on, __) => SwitchRow(
-              icon: Icons.record_voice_over_rounded,
-              title: 'Read the questions to me',
-              value: on,
-              onChanged: Speaker.instance.setAutoRead,
+      children: [
+        AppCard(
+          color: info.color,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: Column(
+            children: [
+              Picture(info.picture, size: short ? 60 : 88),
+              const SizedBox(height: 8),
+              FloSays(
+                floHeight: short ? 84 : 130,
+                child: Column(
+                  children: [
+                    Text(
+                      info.intro,
+                      textAlign: TextAlign.center,
+                      style: AppText.body(21, w: FontWeight.w800, height: 1.3),
+                    ),
+                    const SizedBox(height: 8),
+                    SpeakButton(info.intro, auto: true),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            AppTag(
+              levelName(UserSession.cefrLevel),
+              color: levelColor(UserSession.cefrLevel),
             ),
-      ),
-    ],
-  );
+            AppTag('${info.questions} questions'),
+            AppTag('Up to ${info.maxXp} XP', color: AppColors.sunLight),
+          ],
+        ),
+        if (info.needsMic) ...[
+          const SizedBox(height: 10),
+          const NoteBox(
+            'You need a microphone. If your browser asks, tap “Allow”.',
+            icon: Icons.mic_rounded,
+            color: AppColors.surface,
+          ),
+        ],
+        const SizedBox(height: 6),
+        ValueListenableBuilder<bool>(
+          valueListenable: Speaker.instance.autoRead,
+          builder:
+              (_, on, __) => SwitchRow(
+                icon: Icons.record_voice_over_rounded,
+                title: 'Read the questions to me',
+                value: on,
+                onChanged: Speaker.instance.setAutoRead,
+              ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Shown instead of the introduction after one round, as long as the child's
@@ -387,32 +392,8 @@ class _LevelFirstView extends StatelessWidget {
   final VoidCallback onFindLevel;
 
   @override
-  Widget build(BuildContext context) => PageScroll(
-    children: [
-      AppCard(
-        color: info.color,
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-        child: Column(
-          children: [
-            const Picture('ui_level', size: 104),
-            const SizedBox(height: 10),
-            FloSays(
-              child: Column(
-                children: [
-                  Text(
-                    FloLines.levelFirst,
-                    textAlign: TextAlign.center,
-                    style: AppText.body(21, w: FontWeight.w800, height: 1.35),
-                  ),
-                  const SizedBox(height: 10),
-                  const SpeakButton(FloLines.levelFirst, auto: true),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 20),
+  Widget build(BuildContext context) => FitPage(
+    buttons: [
       AppButton(
         'Find my level',
         big: true,
@@ -424,6 +405,31 @@ class _LevelFirstView extends StatelessWidget {
         'More games',
         icon: Icons.apps_rounded,
         onTap: () => Navigator.of(context).pop(),
+      ),
+    ],
+    children: [
+      AppCard(
+        color: info.color,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        child: Column(
+          children: [
+            const Picture('ui_level', size: 90),
+            const SizedBox(height: 8),
+            FloSays(
+              child: Column(
+                children: [
+                  Text(
+                    FloLines.levelFirst,
+                    textAlign: TextAlign.center,
+                    style: AppText.body(21, w: FontWeight.w800, height: 1.3),
+                  ),
+                  const SizedBox(height: 8),
+                  const SpeakButton(FloLines.levelFirst, auto: true),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ],
   );

@@ -3,38 +3,73 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/widgets/flo.dart';
 
-/// The frame of the sign-in and sign-up pages.
+/// The frame of the sign-in and sign-up pages. On a phone everything is closer
+/// together, and Flo and the heading only show where there is room for them, so
+/// the page needs no scrolling.
 class AuthPage extends StatelessWidget {
   const AuthPage({
     super.key,
     required this.title,
     required this.children,
     this.eyes = FloEyes.happy,
+    this.onBack,
+    this.headingFrom = 540,
   });
+
+  /// The shortest phone screen that has room for the heading.
+  final double headingFrom;
   final String title;
   final FloEyes eyes;
   final List<Widget> children;
 
+  /// Where the back arrow goes. The opening page if not given.
+  final VoidCallback? onBack;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.pageBg,
-    appBar: PageHeader(
-      'ReadFlow',
-      onBack:
-          () =>
-              Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false),
-    ),
-    body: PageScroll(
-      max: 460,
-      children: [
-        Center(child: ExcludeSemantics(child: Flo(size: 120, eyes: eyes))),
-        const SizedBox(height: 6),
-        Text(title, textAlign: TextAlign.center, style: AppText.head(32)),
-        const SizedBox(height: 18),
-        ...children,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final phone = isPhone(context);
+    // The height of the whole screen: it stays put when the keyboard opens.
+    final height = MediaQuery.sizeOf(context).height;
+    final flo = !phone || height >= 720;
+    final heading = !phone || height >= headingFrom;
+    return Scaffold(
+      backgroundColor: AppColors.pageBg,
+      appBar: PageHeader(
+        'ReadFlow',
+        height: phone ? 52 : 68,
+        onBack:
+            onBack ??
+            () => Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil('/', (_) => false),
+      ),
+      body: PageScroll(
+        max: 460,
+        topSpace: phone ? 4 : 20,
+        bottomSpace: phone ? 0 : 40,
+        children: [
+          Column(
+            children: [
+              if (flo)
+                ExcludeSemantics(
+                  child: Flo(size: phone ? 76 : 120, eyes: eyes),
+                ),
+              if (heading) ...[
+                SizedBox(height: phone ? 2 : 6),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppText.head(phone ? 24 : 32),
+                ),
+                SizedBox(height: phone ? 8 : 18),
+              ],
+            ],
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
 /// A password box with a button to show what was typed.
@@ -48,7 +83,9 @@ class PasswordField extends StatefulWidget {
     this.isNew = false,
     this.onSubmitted,
     this.onChanged,
+    this.compact = false,
   });
+  final bool compact;
   final TextEditingController controller;
   final String label;
   final String? hint;
@@ -66,6 +103,7 @@ class _PasswordFieldState extends State<PasswordField> {
 
   @override
   Widget build(BuildContext context) => AppTextField(
+    compact: widget.compact,
     controller: widget.controller,
     label: widget.label,
     hint: widget.hint,
@@ -101,8 +139,11 @@ class GoogleButton extends StatelessWidget {
         (_, pressed) => PopBox(
           pressed: pressed,
           radius: AppRadius.md,
-          minHeight: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          minHeight: isPhone(context) ? 46 : 54,
+          padding: EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: isPhone(context) ? 7 : 11,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -156,7 +197,7 @@ class OrLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
+    padding: EdgeInsets.symmetric(vertical: isPhone(context) ? 4 : 14),
     child: Row(
       children: [
         const Expanded(child: Divider(color: AppColors.inkMuted)),
@@ -194,15 +235,20 @@ class RolePicker extends StatelessWidget {
   final ValueChanged<bool> onPicked;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: _card(false, 'A child', Icons.auto_stories_rounded)),
-      const SizedBox(width: 12),
-      Expanded(child: _card(true, 'A teacher', Icons.school_rounded)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final flat = isPhone(context);
+    return Row(
+      children: [
+        Expanded(
+          child: _card(false, 'A child', Icons.auto_stories_rounded, flat),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: _card(true, 'A teacher', Icons.school_rounded, flat)),
+      ],
+    );
+  }
 
-  Widget _card(bool value, String text, IconData icon) => Pressable(
+  Widget _card(bool value, String text, IconData icon, bool flat) => Pressable(
     label: text,
     selected: teacher == value,
     onTap: () => onPicked(value),
@@ -214,15 +260,20 @@ class RolePicker extends StatelessWidget {
               teacher == value
                   ? (value ? AppColors.sky : AppColors.sun)
                   : AppColors.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-          child: Column(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: flat ? 7 : 14),
+          child: Flex(
+            direction: flat ? Axis.horizontal : Axis.vertical,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 36, color: AppColors.ink),
-              const SizedBox(height: 4),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: AppText.body(18, w: FontWeight.w800),
+              Icon(icon, size: flat ? 24 : 36, color: AppColors.ink),
+              const SizedBox(width: 8, height: 4),
+              Flexible(
+                flex: flat ? 1 : 0,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: AppText.body(18, w: FontWeight.w800),
+                ),
               ),
             ],
           ),

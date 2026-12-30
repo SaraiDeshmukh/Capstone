@@ -186,11 +186,16 @@ void main() {
 
   group('Signing in', () {
     test('phone numbers can be typed in any way', () {
-      const account = '9876543210@readflow.com';
+      const account = '9876543210@phone.readflow.sarai.quest';
       expect(FirebaseAuthProvider.accountFor('9876543210'), account);
       expect(FirebaseAuthProvider.accountFor(' 98765 43210 '), account);
       expect(FirebaseAuthProvider.accountFor('+91 98765-43210'), account);
       expect(FirebaseAuthProvider.accountFor('098765 43210'), account);
+      // Accounts made earlier are still known as phone accounts.
+      expect(
+        FirebaseAuthProvider.isPhoneAccount('9876543210@readflow.com'),
+        isTrue,
+      );
     });
 
     test('email addresses work, and nonsense does not', () {
