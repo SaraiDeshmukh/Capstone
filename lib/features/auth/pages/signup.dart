@@ -17,9 +17,23 @@ class _SignUpPageState extends State<SignUpPage> {
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _again = TextEditingController();
+  final _email = TextEditingController();
   bool _teacher = false;
+  bool _phone = false;
   Map<String, String> _errors = {};
   String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _account.addListener(() {
+      // Digits and no "@" or letters: they are typing a phone number.
+      final text = _account.text;
+      final phone =
+          RegExp(r'\d').hasMatch(text) && !RegExp('[a-zA-Z@]').hasMatch(text);
+      if (phone != _phone) setState(() => _phone = phone);
+    });
+  }
 
   @override
   void dispose() {
@@ -27,6 +41,7 @@ class _SignUpPageState extends State<SignUpPage> {
     _account.dispose();
     _password.dispose();
     _again.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -41,6 +56,10 @@ class _SignUpPageState extends State<SignUpPage> {
         if (_name.text.trim().isEmpty) 'name': 'What should Flo call you?',
         if (FirebaseAuthProvider.accountFor(_account.text) == null)
           'account': FirebaseAuthProvider.badAccount,
+        if (_phone &&
+            _email.text.trim().isNotEmpty &&
+            FirebaseAuthProvider.emailFrom(_email.text) == null)
+          'email': 'Check this email, or leave the box empty.',
         if (password.length < 6) 'password': 'Use at least 6 characters.',
         if (password.length >= 6 && _again.text.trim() != password)
           'again': 'The two passwords are not the same.',
@@ -52,6 +71,7 @@ class _SignUpPageState extends State<SignUpPage> {
       password: password,
       name: _name.text.trim(),
       teacher: _teacher,
+      grownUpEmail: _phone ? _email.text : '',
     );
     if (!mounted) return;
     if (problem == null) return _enter();
@@ -127,10 +147,36 @@ class _SignUpPageState extends State<SignUpPage> {
                   error: _errors['account'],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'With an email, you can reset a forgotten password.',
-                  style: AppText.body(16, color: AppColors.inkSub),
-                ),
+                if (_phone) ...[
+                  const SizedBox(height: 10),
+                  AppTextField(
+                    controller: _email,
+                    label:
+                        _teacher
+                            ? 'Your email (you can skip this)'
+                            : "A grown-up's email (you can skip this)",
+                    icon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    error: _errors['email'],
+                  ),
+                  const SizedBox(height: 8),
+                  const NoteBox(
+                    "If you skip this, you won't be able to reset your "
+                    'password if you forget it.',
+                    icon: Icons.info_outline_rounded,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Check the spelling. On another phone or computer, sign in '
+                    'with this email.',
+                    style: AppText.body(16, color: AppColors.inkSub),
+                  ),
+                ] else
+                  Text(
+                    'With an email, you can reset a forgotten password.',
+                    style: AppText.body(16, color: AppColors.inkSub),
+                  ),
                 const SizedBox(height: 16),
                 PasswordField(
                   controller: _password,

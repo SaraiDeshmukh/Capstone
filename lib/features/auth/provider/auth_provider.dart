@@ -30,8 +30,12 @@ class FirebaseAuthProvider with ChangeNotifier {
   static DocumentReference<Map<String, dynamic>> _profile(String uid) =>
       FirebaseFirestore.instance.collection('users').doc(uid);
 
-  /// Phone accounts are stored under a made-up address, because Firebase
-  /// passwords need one. No email can be sent to it.
+  /// A phone account with no email is stored under a made-up address, because
+  /// Firebase passwords need one. No email can be sent to it.
+  ///
+  /// With a grown-up's email, the account uses that email, so a forgotten
+  /// password can be reset. The phone number then works on the devices that
+  /// have seen both (see [_emailsFor]); elsewhere they sign in with the email.
   static const _phoneDomain = '@readflow.com';
   static bool isPhoneAccount(String? email) =>
       email != null && email.endsWith(_phoneDomain);
@@ -56,6 +60,45 @@ class FirebaseAuthProvider with ChangeNotifier {
 
   static const badAccount =
       'Type a 10-digit phone number, or an email address like name@example.com.';
+
+  static const badEmail = 'Type an email address, like name@example.com.';
+
+  /// A typed email address, tidied up. Null if it is not one.
+  static String? emailFrom(String typed) =>
+      typed.contains('@') ? accountFor(typed) : null;
+
+  /// The ten digits inside a phone account's made-up address.
+  static String phoneOf(String account) => account.split('@').first;
+
+  // ── Which email goes with a phone number, on this device ──────────────────
+
+  static String _key(String phone) => 'emailsFor_$phone';
+
+  static Future<List<String>> _emailsFor(String phone) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_key(phone)) ?? const [];
+  }
+
+  /// Newest first. Brothers and sisters can share a phone number.
+  static Future<void> _remember(String phone, String email) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_key(phone), [
+      email,
+      ...(prefs.getStringList(_key(phone)) ?? const <String>[])
+          .where((e) => e != email)
+          .take(2),
+    ]);
+  }
+
+  /// Keeps the number in the account too, so another device can learn it.
+  /// Nothing depends on it, so a failure is not the person's problem.
+  static Future<void> _savePhone(String uid, String phone) async {
+    try {
+      await _profile(uid).set({'phone': phone}, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('savePhone: $e');
+    }
+  }
 
   Future<T> _busy<T>(Future<T> Function() work) async {
     _loading = true;
@@ -109,26 +152,73 @@ class FirebaseAuthProvider with ChangeNotifier {
   Future<String?> login(String typed, String password) => _busy(() async {
     final account = accountFor(typed);
     if (account == null) return badAccount;
+    final byPhone = isPhoneAccount(account);
     try {
-      await _auth.signInWithEmailAndPassword(
-        email: account,
-        password: password.trim(),
-      );
+      // A phone number may stand for an account that uses an email.
+      final tries = [
+        if (byPhone) ...await _emailsFor(phoneOf(account)),
+        account,
+      ];
+      for (final (i, address) in tries.indexed) {
+        try {
+          final result = await _auth.signInWithEmailAndPassword(
+            email: address,
+            password: password.trim(),
+          );
+          if (!byPhone) await _learnPhone(result.user!.uid, address);
+          return null;
+        } on FirebaseException catch (e) {
+          if (i == tries.length - 1 || !_wrongDetails(e.code)) rethrow;
+        }
+      }
       return null;
     } catch (e) {
       debugPrint('login: $e');
+      if (byPhone && e is FirebaseException && _wrongDetails(e.code)) {
+        return "That doesn't match. Check the number and password. Did a "
+            "grown-up add their email? Then type the email instead.";
+      }
       return _explain(e);
     }
   });
 
+  static bool _wrongDetails(String code) => const {
+    'invalid-credential',
+    'wrong-password',
+    'user-not-found',
+    'invalid-login-credentials',
+    'INVALID_LOGIN_CREDENTIALS',
+  }.contains(code);
+
+  Future<void> _learnPhone(String uid, String email) async {
+    try {
+      final phone = (await _profile(uid).get()).data()?['phone'];
+      if (phone is String) await _remember(phone, email);
+    } catch (e) {
+      debugPrint('learnPhone: $e');
+    }
+  }
+
+  /// [grownUpEmail] is optional, and only counts with a phone number.
   Future<String?> signUp({
     required String typed,
     required String password,
     required String name,
     required bool teacher,
+    String grownUpEmail = '',
   }) => _busy(() async {
-    final account = accountFor(typed);
+    var account = accountFor(typed);
     if (account == null) return badAccount;
+    String? phone;
+    if (isPhoneAccount(account)) {
+      phone = phoneOf(account);
+      if (grownUpEmail.trim().isNotEmpty) {
+        final email = emailFrom(grownUpEmail);
+        if (email == null) return badEmail;
+        account = email;
+      }
+    }
+    final withBoth = phone != null && !isPhoneAccount(account);
     try {
       final result = await _auth.createUserWithEmailAndPassword(
         email: account,
@@ -137,16 +227,24 @@ class FirebaseAuthProvider with ChangeNotifier {
       final user = result.user!;
       // If the next steps are cut short, the name is still known.
       await user.updateDisplayName(name);
+      if (withBoth) await _remember(phone, account);
       await _profile(user.uid).set({
         'email': account,
         'userName': name,
         'cefrLevel': 'A1',
         'role': 'student',
       });
+      if (withBoth) await _savePhone(user.uid, phone);
       if (teacher) await ClassCodeService.registerAsTeacher(user.uid);
       return null;
     } catch (e) {
       debugPrint('signUp: $e');
+      if (withBoth &&
+          e is FirebaseException &&
+          e.code == 'email-already-in-use') {
+        return 'That email already has a ReadFlow account. Use another email, '
+            'or sign in with that one.';
+      }
       return _explain(e);
     }
   });
@@ -218,8 +316,8 @@ class FirebaseAuthProvider with ChangeNotifier {
 
   // ── Getting back in ────────────────────────────────────────────────────────
 
-  /// Emails a link for choosing a new password. Only works for accounts made
-  /// with an email address.
+  /// Emails a link for choosing a new password. Only works for accounts that
+  /// have an email address.
   Future<String?> sendPasswordEmail(String email) => _busy(() async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
@@ -230,6 +328,39 @@ class FirebaseAuthProvider with ChangeNotifier {
       debugPrint('sendPasswordEmail: $e');
       return _explain(e);
     }
+  });
+
+  /// Gives a phone account a grown-up's email. Firebase sends a link to it,
+  /// and the account moves to the email when the link is opened.
+  Future<String?> addEmail({
+    required String typed,
+    required String password,
+  }) => _busy(() async {
+    final user = _auth.currentUser;
+    final old = user?.email;
+    if (user == null || old == null) return 'Sign in first.';
+    final email = emailFrom(typed);
+    if (email == null || isPhoneAccount(email)) return badEmail;
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: old, password: password.trim()),
+      );
+      await user.verifyBeforeUpdateEmail(email);
+    } on FirebaseException catch (e) {
+      debugPrint('addEmail: $e');
+      if (_wrongDetails(e.code)) return 'The password is not right. Try again.';
+      if (e.code == 'email-already-in-use') {
+        return 'That email already has a ReadFlow account. Use another one.';
+      }
+      return _explain(e);
+    }
+    // Until the link is opened the made-up address still works, and signing in
+    // tries both.
+    if (isPhoneAccount(old)) {
+      await _remember(phoneOf(old), email);
+      await _savePhone(user.uid, phoneOf(old));
+    }
+    return null;
   });
 
   bool _has(String provider) =>

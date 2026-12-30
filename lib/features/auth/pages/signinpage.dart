@@ -151,9 +151,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   }
 
   Future<void> _send() async {
-    final email = FirebaseAuthProvider.accountFor(_email.text);
+    final email = FirebaseAuthProvider.emailFrom(_email.text);
     if (email == null || FirebaseAuthProvider.isPhoneAccount(email)) {
-      setState(() => _error = 'Type an email address, like name@example.com.');
+      setState(() => _error = FirebaseAuthProvider.badEmail);
       return;
     }
     final problem = await context
@@ -177,7 +177,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           style: AppText.body(17),
         ),
         const SizedBox(height: 18),
-        Text('If you signed up with an email', style: AppText.head(19)),
+        Text('If you gave us an email', style: AppText.head(19)),
         const SizedBox(height: 8),
         if (_sent)
           const NoteBox(
@@ -199,14 +199,14 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           AppButton('Send me a link', loading: busy, onTap: _send),
         ],
         const SizedBox(height: 22),
-        Text('If you signed up with a phone number', style: AppText.head(19)),
+        Text('If you only gave a phone number', style: AppText.head(19)),
         const SizedBox(height: 6),
         Text(
           'Did a grown-up add their Google account to yours? Then tap '
           '“Continue with Google” on the sign-in page. After that you can '
-          'change the password on the Profile page.\n\nIf not, there is no way '
-          'to send you a new password. You can make a new account with an '
-          'email, so this can\'t happen again.',
+          'change the password on the Profile page.\n\nIf not, we can\'t send '
+          'you a new password. Make a new account and add an email, so this '
+          'can\'t happen again.',
           style: AppText.body(16),
         ),
         const SizedBox(height: 18),

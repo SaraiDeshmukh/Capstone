@@ -250,11 +250,29 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   const SizedBox(height: 14),
                 ],
+                if (auth.hasPassword &&
+                    FirebaseAuthProvider.isPhoneAccount(email)) ...[
+                  Text(
+                    "Without a grown-up's email, you won't be able to reset "
+                    'the password if you forget it.',
+                    style: AppText.body(16),
+                  ),
+                  const SizedBox(height: 8),
+                  AppButton.outline(
+                    "Add a grown-up's email",
+                    icon: Icons.mail_outline_rounded,
+                    onTap:
+                        () => showDialog(
+                          context: context,
+                          builder: (_) => const _EmailDialog(),
+                        ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 if (auth.hasPassword && !auth.hasGoogle) ...[
                   Text(
                     FirebaseAuthProvider.isPhoneAccount(email)
-                        ? 'Add your Google account so you can still get in if the '
-                            'password is forgotten.'
+                        ? 'You can also add a grown-up\'s Google account.'
                         : 'You can also sign in with Google.',
                     style: AppText.body(16),
                   ),
@@ -472,6 +490,77 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         AppButton('Save', loading: auth.loading, onTap: _save),
         const SizedBox(height: 10),
         AppButton.outline('Cancel', onTap: () => Navigator.pop(context)),
+      ],
+    );
+  }
+}
+
+class _EmailDialog extends StatefulWidget {
+  const _EmailDialog();
+  @override
+  State<_EmailDialog> createState() => _EmailDialogState();
+}
+
+class _EmailDialogState extends State<_EmailDialog> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String? _error;
+  bool _sent = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _error = null);
+    final problem = await context.read<FirebaseAuthProvider>().addEmail(
+      typed: _email.text,
+      password: _password.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _error = problem;
+      _sent = problem == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = context.watch<FirebaseAuthProvider>().loading;
+    return AppDialog(
+      title: "Add a grown-up's email",
+      children: [
+        if (_sent) ...[
+          NoteBox(
+            'We sent a link to ${_email.text.trim()}. Open it to finish. After '
+            'that, sign in with this email. Look in the spam folder too.',
+            icon: Icons.mark_email_read_rounded,
+            color: AppColors.leafLight,
+          ),
+          const SizedBox(height: 18),
+          AppButton('OK', onTap: () => Navigator.pop(context)),
+        ] else ...[
+          AppTextField(
+            controller: _email,
+            label: 'Email',
+            icon: Icons.mail_outline_rounded,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: 16),
+          PasswordField(
+            controller: _password,
+            label: 'Your ReadFlow password',
+            error: _error,
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: 18),
+          AppButton('Send the link', loading: busy, onTap: _save),
+          const SizedBox(height: 10),
+          AppButton.outline('Cancel', onTap: () => Navigator.pop(context)),
+        ],
       ],
     );
   }
