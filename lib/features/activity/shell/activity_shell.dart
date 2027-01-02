@@ -10,6 +10,7 @@ import '../../../core/services/speaker.dart';
 import '../../../core/theme/ds.dart';
 import '../../../core/theme/levels.dart';
 import '../../../core/widgets/flo.dart';
+import '../../../core/widgets/flo_draws.dart';
 import '../../../core/widgets/levelup_screen.dart';
 import '../../../core/widgets/picture.dart';
 import '../../../core/widgets/reading_ruler.dart';
@@ -324,13 +325,11 @@ class _IntroView extends StatelessWidget {
       children: [
         AppCard(
           color: info.color,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
           child: Column(
             children: [
-              Picture(info.picture, size: short ? 60 : 88),
-              const SizedBox(height: 8),
-              FloSays(
-                floHeight: short ? 84 : 130,
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
                 child: Column(
                   children: [
                     Text(
@@ -341,6 +340,15 @@ class _IntroView extends StatelessWidget {
                     const SizedBox(height: 8),
                     SpeakButton(info.intro, auto: true),
                   ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: short ? 150 : 230),
+                child: FloDraws(
+                  picture: info.picture,
+                  line: info.intro,
+                  seconds: info.introSeconds,
                 ),
               ),
             ],

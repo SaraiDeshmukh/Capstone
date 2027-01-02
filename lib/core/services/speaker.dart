@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/voice_clips.dart';
 import '../theme/ds.dart';
 import 'voice/voice_engine.dart';
 import 'voice/voice_engine_native.dart'
@@ -11,8 +12,8 @@ import 'voice/voice_engine_native.dart'
 /// The one voice of the app. Every page speaks through this, so a new
 /// sentence always stops the one before it.
 ///
-/// Everything, Flo's own lines too, is read by the best voice that the device
-/// has, so that there is only ever one voice.
+/// Flo's own lines are recordings ([kVoiceClips]). Any other text is read by
+/// the best voice that the device has.
 class Speaker {
   Speaker({VoiceEngine? engine}) : _engine = engine ?? createVoiceEngine();
 
@@ -74,13 +75,25 @@ class Speaker {
     _quiet();
   }
 
-  Future<void> _sayLine(String line, int turn) => _engine.read(
-    line,
-    rate: rate.value,
-    onWord: (start, end) {
-      if (turn == _turn) place.value = (start, end);
-    },
-  );
+  Future<void> _sayLine(String line, int turn) async {
+    if (kVoiceClips[line] case final clip?) {
+      final speed =
+          rate.value < normal
+              ? 0.85
+              : rate.value > normal
+              ? 1.15
+              : 1.0;
+      final played = await _engine.play('assets/voice/$clip.mp3', speed: speed);
+      if (played || turn != _turn) return;
+    }
+    await _engine.read(
+      line,
+      rate: rate.value,
+      onWord: (start, end) {
+        if (turn == _turn) place.value = (start, end);
+      },
+    );
+  }
 
   void _quiet() {
     saying.value = null;

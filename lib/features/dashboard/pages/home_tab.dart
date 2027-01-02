@@ -262,11 +262,16 @@ class _StreakCard extends StatelessWidget {
                   style: AppText.body(16, color: AppColors.inkSub),
                 ),
                 const SizedBox(height: 10),
-                // The last seven days, today on the right.
+                // This week, Monday to Sunday.
                 ExcludeSemantics(
                   child: Row(
                     children: [
-                      for (var back = 6; back >= 0; back--)
+                      // How many days ago each one was: below 0 is still to come.
+                      for (
+                        var back = now.weekday - 1;
+                        back > now.weekday - 8;
+                        back--
+                      )
                         Expanded(
                           child: Center(
                             child: Container(
@@ -275,7 +280,7 @@ class _StreakCard extends StatelessWidget {
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color:
-                                    back < days
+                                    back >= 0 && back < days
                                         ? AppColors.orange
                                         : AppColors.creamSoft,
                                 shape: BoxShape.circle,
@@ -285,10 +290,7 @@ class _StreakCard extends StatelessWidget {
                                 ),
                               ),
                               child: Text(
-                                names[now
-                                        .subtract(Duration(days: back))
-                                        .weekday -
-                                    1],
+                                names[now.weekday - 1 - back],
                                 style: AppText.fine(
                                   14,
                                   color: AppColors.ink,

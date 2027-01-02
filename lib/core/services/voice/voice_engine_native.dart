@@ -6,7 +6,8 @@ import 'voice_engine.dart';
 
 VoiceEngine createVoiceEngine() => PhoneVoice();
 
-/// Speech in the phone and desktop apps.
+/// Speech in the phone and desktop apps. Recordings are only played in the
+/// browser, so everything is read by the device here.
 class PhoneVoice implements VoiceEngine {
   FlutterTts? _tts;
   void Function(int start, int end)? _onWord;
@@ -19,6 +20,9 @@ class PhoneVoice implements VoiceEngine {
     tts.setProgressHandler((_, start, end, __) => _onWord?.call(start, end));
     return tts;
   }
+
+  @override
+  Future<bool> play(String asset, {required double speed}) async => false;
 
   @override
   Future<void> read(

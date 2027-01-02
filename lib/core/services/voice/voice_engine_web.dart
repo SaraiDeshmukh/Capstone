@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:ui_web' as ui_web;
 
 import 'package:web/web.dart' as web;
 
@@ -8,15 +9,22 @@ import 'voice_engine.dart';
 
 VoiceEngine createVoiceEngine() => BrowserVoice();
 
-/// Reads text aloud in the browser.
+/// Plays recordings and reads text in the browser.
 ///
 /// The browser is used directly instead of through the flutter_tts plugin: the
 /// plugin ignores a new text while the old one is still being stopped, which
 /// left the second of two quick taps silent.
 class BrowserVoice implements VoiceEngine {
   BrowserVoice() {
+    _audio
+      ..onended = ((JSAny? _) => _finish(_playing, true)).toJS
+      ..onerror = ((JSAny? _) => _finish(_playing, false)).toJS;
     if (_isApple) _askWithFirstTap();
   }
+
+  /// One player for every recording: see [_askWithFirstTap].
+  final _audio = web.HTMLAudioElement();
+  Completer<bool>? _playing;
 
   Completer<bool>? _reading;
   Timer? _timer;
@@ -38,9 +46,9 @@ class BrowserVoice implements VoiceEngine {
         (browser.userAgent.contains('Macintosh') && browser.maxTouchPoints > 1);
   }
 
-  /// iPhones and iPads only allow speech right after a tap, until something
-  /// was said during a tap. So the first tap anywhere says nothing at all, and
-  /// from then on Flo can start talking by herself.
+  /// iPhones and iPads only allow sound right after a tap, except from a player
+  /// that was used during a tap before. So the first tap anywhere plays a
+  /// moment of silence, and from then on Flo can start talking by herself.
   void _askWithFirstTap() {
     const events = ['touchend', 'click'];
     late final JSFunction onTap;
@@ -49,12 +57,28 @@ class BrowserVoice implements VoiceEngine {
           for (final event in events) {
             web.window.removeEventListener(event, onTap, true.toJS);
           }
-          if (_reading != null || !_canRead) return;
-          web.window.speechSynthesis.speak(web.SpeechSynthesisUtterance(''));
+          if (_playing != null || _reading != null) return;
+          _audio
+            ..src = _silence
+            ..play().toDart.ignore();
+          if (_canRead) {
+            web.window.speechSynthesis.speak(web.SpeechSynthesisUtterance(''));
+          }
         }).toJS;
     for (final event in events) {
       web.window.addEventListener(event, onTap, true.toJS);
     }
+  }
+
+  @override
+  Future<bool> play(String asset, {required double speed}) {
+    final job = _playing = Completer<bool>();
+    _audio
+      ..src = ui_web.assetManager.getAssetUrl(asset)
+      ..defaultPlaybackRate = speed
+      ..playbackRate = speed;
+    _audio.play().toDart.then((_) {}, onError: (_) => _finish(job, false));
+    return job.future;
   }
 
   /// Browsers inside other apps, such as WhatsApp, often can't read text.
@@ -130,6 +154,10 @@ class BrowserVoice implements VoiceEngine {
 
   @override
   void stop() {
+    if (_playing case final job? when !job.isCompleted) {
+      _audio.pause();
+      _finish(job, false);
+    }
     if (_reading case final job? when !job.isCompleted) {
       _timer?.cancel();
       _finish(job, false);
@@ -138,3 +166,8 @@ class BrowserVoice implements VoiceEngine {
     }
   }
 }
+
+/// A fiftieth of a second without sound.
+final _silence =
+    'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACA'
+    '${'gICA' * 53}';

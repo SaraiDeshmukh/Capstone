@@ -1,5 +1,8 @@
 /// The part of the app that makes sound. Browsers have one and phones another.
 abstract class VoiceEngine {
+  /// Plays a recording. False when it was not played to the end.
+  Future<bool> play(String asset, {required double speed});
+
   /// Reads [text] with a voice of the device. [onWord] gets the place of every
   /// word in [text] as it is said.
   Future<void> read(

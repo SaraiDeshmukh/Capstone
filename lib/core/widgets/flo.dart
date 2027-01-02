@@ -21,8 +21,18 @@ class Flo extends StatelessWidget {
 }
 
 class FloPainter extends CustomPainter {
-  const FloPainter({this.eyes = FloEyes.happy});
+  const FloPainter({
+    this.eyes = FloEyes.happy,
+    this.nod = 0,
+    this.rightHand = true,
+  });
   final FloEyes eyes;
+
+  /// How far her head is lifted, from 0 to 1.
+  final double nod;
+
+  /// Left out when her arm is drawn somewhere else.
+  final bool rightHand;
 
   static const _ink = Color(0xFF32312F);
   static const _skin = Color(0xFFFFDFCB);
@@ -58,6 +68,8 @@ class FloPainter extends CustomPainter {
       _mat,
     );
     // Head
+    canvas.save();
+    canvas.translate(0, -20 * nod);
     shape(
       Path()
         ..addOval(Rect.fromCircle(center: const Offset(540, 363), radius: 152)),
@@ -71,6 +83,7 @@ class FloPainter extends CustomPainter {
       line,
     );
     _eyes(canvas, line);
+    canvas.restore();
     // Book
     shape(
       Path()
@@ -92,7 +105,7 @@ class FloPainter extends CustomPainter {
     );
     shape(Path()..addRect(const Rect.fromLTRB(509, 430, 572, 612)), _book);
     // Hands
-    for (final x in const [292.0, 788.0]) {
+    for (final x in [292.0, if (rightHand) 788.0]) {
       shape(
         Path()..addOval(
           Rect.fromCenter(center: Offset(x, 494), width: 78, height: 90),
@@ -134,7 +147,8 @@ class FloPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FloPainter old) => old.eyes != eyes;
+  bool shouldRepaint(FloPainter old) =>
+      old.eyes != eyes || old.nod != nod || old.rightHand != rightHand;
 }
 
 /// Flo with a speech bubble beside her (or above her on a narrow screen).

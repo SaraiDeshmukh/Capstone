@@ -13,6 +13,7 @@ class ActivityInfo {
     required this.about,
     required this.minutes,
     required this.intro,
+    this.introSeconds = 5,
     required this.maxXp,
     required this.questions,
     this.needsMic = false,
@@ -37,6 +38,9 @@ class ActivityInfo {
 
   /// What Flo says before the game: one or two short, cheerful sentences.
   final String intro;
+
+  /// How long Flo's recording of [intro] is.
+  final double introSeconds;
 
   /// XP for a perfect round.
   final int maxXp;
@@ -85,6 +89,7 @@ class Activities {
     about: 'Listen to a sentence, then read it out loud.',
     minutes: 5,
     intro: "I read it first. Then you read it back to me. Ready, superstar?",
+    introSeconds: 5.04,
     maxXp: 20,
     questions: 8,
     needsMic: true,
@@ -97,6 +102,7 @@ class Activities {
     about: 'Put the dots and marks back in the sentence.',
     minutes: 7,
     intro: 'Uh-oh! The dots and marks have run away. Can you put them back?',
+    introSeconds: 4.27,
     maxXp: 20,
     questions: 15,
   );
@@ -109,6 +115,7 @@ class Activities {
     minutes: 3,
     intro:
         "Say these silly sentences out loud. Don't get your tongue in a knot!",
+    introSeconds: 5.06,
     maxXp: 20,
     questions: 6,
     needsMic: true,
@@ -121,6 +128,7 @@ class Activities {
     about: 'Read a tiny story and answer a question.',
     minutes: 6,
     intro: 'Read a tiny story with me. Then answer one little question!',
+    introSeconds: 4.66,
     maxXp: 25,
     questions: 10,
   );
@@ -133,6 +141,7 @@ class Activities {
     minutes: 5,
     intro:
         "Read the story like a detective. Then tell me: is it true, or is it false?",
+    introSeconds: 5.83,
     maxXp: 25,
     questions: 15,
   );
@@ -144,6 +153,7 @@ class Activities {
     about: 'Guess what happens next in the story.',
     minutes: 4,
     intro: 'Oh no, the story stops too soon! Can you guess what happens next?',
+    introSeconds: 4.58,
     maxXp: 25,
     questions: 12,
   );
@@ -156,6 +166,7 @@ class Activities {
     minutes: 5,
     intro:
         'Meet ten new words! Tap each card to flip it, then beat my quick quiz.',
+    introSeconds: 5.33,
     maxXp: 25,
     questions: 10,
   );
@@ -178,6 +189,7 @@ class Activities {
     about: 'Find words that mean the same, or the opposite.',
     minutes: 5,
     intro: 'Some words are twins. Some words are opposites. Can you spot them?',
+    introSeconds: 4.34,
     maxXp: 25,
     questions: 15,
   );
@@ -190,6 +202,7 @@ class Activities {
     minutes: 5,
     intro:
         'Some letters fell out of the words! Tap the right ones to pop them back in.',
+    introSeconds: 5.64,
     maxXp: 15,
     questions: 15,
   );
@@ -201,6 +214,7 @@ class Activities {
     about: 'Listen to a word and find it.',
     minutes: 5,
     intro: 'Big ears on! I say a word, and you find it.',
+    introSeconds: 3.74,
     maxXp: 15,
     questions: 15,
   );
@@ -213,6 +227,7 @@ class Activities {
     minutes: 4,
     intro:
         'Oops! I dropped the letters and they got all mixed up. Can you spell the word?',
+    introSeconds: 5.45,
     maxXp: 15,
     questions: 12,
   );
@@ -224,6 +239,7 @@ class Activities {
     about: 'Put the mixed-up words in order.',
     minutes: 6,
     intro: 'This sentence got all shaken up! Tap the words in the right order.',
+    introSeconds: 5.09,
     maxXp: 15,
     questions: 12,
   );
@@ -235,6 +251,7 @@ class Activities {
     about: 'Find the wrong word and fix it.',
     minutes: 5,
     intro: 'One cheeky word is wrong in every sentence. Find it and fix it!',
+    introSeconds: 5.09,
     maxXp: 15,
     questions: 15,
   );
@@ -247,6 +264,7 @@ class Activities {
     minutes: 5,
     intro:
         'Every sentence needs a hero: the doing word! Pick the right one to save the day.',
+    introSeconds: 5.81,
     maxXp: 15,
     questions: 15,
   );
